@@ -3,3 +3,4 @@ PFS (Programming for Stupids) is an programming language designed to be simple y
 Source code, compiler and documentation will be in releases for practical reasons.
 
 [Documentation](pfs-documentation.html)
+[Releases](https://github.com/darealzoko/PFS-lang/releases)
