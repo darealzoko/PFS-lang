@@ -1,3 +1,5 @@
 # PFS-lang
-PFS (Programming for Stupids) is an esolang designed to be simple yet powerful.
-Source code will be in releases for practical reasons.
+PFS (Programming for Stupids) is an programming language designed to be simple yet powerful.
+Source code, compiler and documentation will be in releases for practical reasons.
+
+[Documentation](pfs-documentation.html)
