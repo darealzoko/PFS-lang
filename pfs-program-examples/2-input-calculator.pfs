@@ -1,0 +1,49 @@
+let !mut res: Float = ; // Creates initial result variable
+
+Create Function calculator () {
+    loop { // creates a loop for better restart and avoiding stack overflow
+        // Get the calculation
+        let calculus: Input = "Your calculation: "
+        let calculus = calculus.trim[" "]
+
+        // Extract the operator
+        let operator = calculus.trim_else['+'||'-'||'*'||'/']
+
+        // Calculate based on the operator
+        if operator == "+" {
+            let n1 = calculus.before['+']
+            let n2 = calculus.after['+']
+            let res = n1 + n2
+
+        } else if operator == "-" {
+            let n1 = calculus.before['-']
+            let n2 = calculus.after['-']
+            let res = n1 - n2
+
+        } else if operator == "*" {
+            let n1 = calculus.before['*']
+            let n2 = calculus.after['*']
+            let res = n1 * n2
+
+        } else if operator == "/" {
+            let n1 = calculus.before['/']
+            let n2 = calculus.after['/']
+
+            // Verifies division by zero
+            if n2 == 0 {
+                Log.Out "Division by zero is illegal"
+            } else {
+                let res = n1 / n2
+            }
+        } else if calculus == "q" || calculus == "quit" || calculus == "exit" {
+            Log.Out "Bye!"
+            break
+        } else {
+            Log.Out "Invalid operator"
+        }
+
+        // Display the result
+        Log.Out !var "= {1}" 1&res
+    }
+}
+Call calculator () // initialize the calculator
