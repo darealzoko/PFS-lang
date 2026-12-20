@@ -1,0 +1,30 @@
+{
+    "name": "pfs-support",
+    "displayName": "PFS Support",
+    "description": "Syntax highlighting for the PFS programming language",
+    "version": "0.0.1",
+    "publisher": "local",
+    "engines": {
+        "vscode": "^1.80.0"
+    },
+    "categories": [
+        "Programming Languages"
+    ],
+    "contributes": {
+        "languages": [
+            {
+                "id": "pfs",
+                "aliases": ["PFS", "pfs"],
+                "extensions": [".pfs"],
+                "configuration": "./language-configuration.json"
+            }
+        ],
+        "grammars": [
+            {
+                "language": "pfs",
+                "scopeName": "source.pfs",
+                "path": "./syntaxes/pfs.tmLanguage.json"
+            }
+        ]
+    }
+}
