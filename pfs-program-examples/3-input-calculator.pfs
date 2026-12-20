@@ -1,0 +1,158 @@
+/* --------------------------- */
+/* -------- GENERATED -------- */
+/* -------- BY CLAUDE -------- */
+/* --------------------------- */
+
+let answer = 0
+let errmsg = ""
+
+// Evaluates a flat expression (no parentheses) in one left-to-right pass.
+// PFS functions have no return value, so the result goes into the outer
+// variable `answer`, and any problem goes into the outer variable `errmsg`.
+Create Function evaluate (expr) {
+    let ev_total = 0
+    let ev_sign = 1
+    let ev_term = 1
+    let ev_pending = "*"
+    let ev_num = ""
+    let ev_neg = False
+    // the trailing "=" acts as an end-of-expression marker
+    let ev_text = expr + "="
+    let ev_len = ev_text.len(ev_count)
+    let ev_i = 0
+    while ev_i < ev_len {
+        let ev_ch = ev_text.[ev_i]
+        ev_i += 1
+        if (ev_ch >= "0" && ev_ch <= "9") || ev_ch == "." {
+            ev_num = ev_num + ev_ch
+        } else if ev_num == "" {
+            // no digits yet: only a sign may appear here
+            if ev_ch == "-" {
+                ev_neg = !ev_neg
+            } else if ev_ch == "+" {
+                ...
+            } else {
+                errmsg = "invalid expression"
+                break
+            }
+        } else {
+            // a number just ended: ev_ch is the operator that follows it
+            if ev_num.count["."] > 1 || ev_num == "." {
+                errmsg = "invalid number"
+                break
+            }
+            let ev_n = ev_num.before["@"]
+            if ev_neg {
+                ev_n = 0 - ev_n
+            }
+            ev_neg = False
+            ev_num = ""
+            // fold the number into the current product / quotient
+            if ev_pending == "/" {
+                if ev_n == 0 {
+                    errmsg = "division by zero"
+                    break
+                }
+                ev_term = ev_term / ev_n
+            } else {
+                ev_term = ev_term * ev_n
+            }
+            if ev_ch == "*" {
+                ev_pending = "*"
+            } else if ev_ch == "/" {
+                ev_pending = "/"
+            } else if ev_ch == "+" || ev_ch == "-" {
+                // the product is finished: add it to the running total
+                ev_total = ev_total + ev_sign * ev_term
+                ev_term = 1
+                ev_pending = "*"
+                if ev_ch == "+" {
+                    ev_sign = 1
+                } else {
+                    ev_sign = -1
+                }
+            } else if ev_ch == "=" {
+                ev_total = ev_total + ev_sign * ev_term
+            } else {
+                errmsg = "invalid expression"
+                break
+            }
+        }
+    }
+    if errmsg == "" {
+        answer = ev_total
+    }
+}
+
+Log.Out "PFS calculator"
+Log.Out "Operators: + - * /   Parentheses: ( )   Any number of operands"
+Log.Out "Examples: 2+2   1+1*2   (1+2)*4   Empty line, exit or quit to leave."
+
+loop {
+    let line: Input = "> "
+    let s = "" + line
+    s = s.remove[" "||"\t"]
+    if s == "" || s == "exit" || s == "quit" {
+        break
+    }
+
+    errmsg = ""
+    let junk = s.remove["0"||"1"||"2"||"3"||"4"||"5"||"6"||"7"||"8"||"9"||"."||"+"||"-"||"*"||"/"||"("||")"]
+    if junk != "" {
+        errmsg = "unsupported character(s): " + junk
+    } else if s.count["("] != s.count[")"] {
+        errmsg = "unbalanced parentheses"
+    }
+
+    // Replace the first innermost "( ... )" group by its value, until none is left.
+    while errmsg == "" && s.count["("] > 0 {
+        let pre = "" + s.before[")"]
+        let tail = "" + s.after[")"]
+        let head = ""
+        let rest = pre
+        if rest.count["("] == 0 {
+            errmsg = "unbalanced parentheses"
+            break
+        }
+        // walk to the last "(" before the first ")": that group has no inner group
+        while rest.count["("] > 1 {
+            head = head + rest.before["("] + "("
+            rest = "" + rest.after["("]
+        }
+        head = head + rest.before["("]
+        let inner = "" + rest.after["("]
+        Call evaluate (inner)
+        if errmsg != "" {
+            break
+        }
+        let mid = "" + answer
+        // 2(3+4) means 2*(3+4) and (1+2)(3+4) means (1+2)*(3+4)
+        let hl = head.len(hc)
+        if hl > 0 {
+            let lastc = head.[hl - 1]
+            if (lastc >= "0" && lastc <= "9") || lastc == "." {
+                head = head + "*"
+            }
+        }
+        let tl = tail.len(tc)
+        if tl > 0 {
+            let firstc = tail.[0]
+            if (firstc >= "0" && firstc <= "9") || firstc == "." || firstc == "(" {
+                mid = mid + "*"
+            }
+        }
+        s = head + mid + tail
+    }
+
+    if errmsg == "" {
+        Call evaluate (s)
+    }
+
+    if errmsg == "" {
+        Log.Out "= " + answer
+    } else {
+        Log.Out "Error: " + errmsg
+    }
+}
+
+Log.Out "Bye!"
