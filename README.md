@@ -11,6 +11,6 @@ Current PFS version: [v0.7.0](https://github.com/darealzoko/PFS-lang/releases/ta
 
 [Download compiler](https://github.com/darealzoko/PFS-lang/releases/latest/download/pfs-compiler.zip)
 
-[Download source code](https://github.com/darealzoko/PFS-lang/releases/download/latest/pfs-source-code.zip)
+[Download source code](https://github.com/darealzoko/PFS-lang/releases/download/b0.7.0/pfs-source-code.zip)
 
 [Main github page](https://github.com/darealzoko/PFS-lang)
