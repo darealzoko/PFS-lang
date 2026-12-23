@@ -4,7 +4,6 @@ Source code, compiler and documentation will be in releases for practical reason
 PFS is still in early days, and it is missing many features.**
 
 
-> [!NOTE]
 > PFS is vibe coded (but fully engineered by a human; me. I make decisions), and made because I was bored.
 >
 > I do not provide an update schedule, updates come when they are ready.
@@ -14,8 +13,6 @@ PFS is still in early days, and it is missing many features.**
 > I do not guarantee that the syntax will not change between an update and another.
 >
 > I will try to fix as much issues as possible, but not every feature requests will be implemented.
-
-<b>
 
 Current PFS version: [v0.8.0](https://github.com/darealzoko/PFS-lang/releases/tag/b0.8.0)
 <!-- the youtube link is of course the rick roll -->
@@ -30,5 +27,3 @@ Indev PFS version: [v1.0.0](https://youtu.be/dQw4w9WgXcQ) (adding GUI library)
 [Download source code](https://github.com/darealzoko/PFS-lang/releases/download/b0.8.0/pfs-source-code.zip)
 
 [Main github page](https://github.com/darealzoko/PFS-lang)
-
-</b>
