@@ -20,8 +20,8 @@ let !mut left_score = 0
 let !mut right_score = 0
 let !mut ball_x = 632
 let !mut ball_y = 352
-let !mut ball_vx = 7
-let !mut ball_vy = 3
+let !mut ball_vx = 0
+let !mut ball_vy = 0
 let !mut hit_offset = 0
 let !mut ball_points = [[ball_x + 4, ball_y], [ball_x + 8, ball_y], [ball_x, ball_y + 4], [ball_x + 4, ball_y + 4], [ball_x + 8, ball_y + 4], [ball_x + 12, ball_y + 4], [ball_x, ball_y + 8], [ball_x + 4, ball_y + 8], [ball_x + 8, ball_y + 8], [ball_x + 12, ball_y + 8], [ball_x + 4, ball_y + 12], [ball_x + 8, ball_y + 12]]
 
@@ -86,11 +86,27 @@ Create glibfs.label as Variable controls {
 }
 */
 
+Create Function not_start () {
+    while ball_vy == 0 {
+        if input.keyboard.key_pressed("space") {
+            //let ball_vx = 7
+            //let ball_vy = 3
+            break
+        } else {
+            let ball_vx = 0
+            let ball_vy = 0
+        }
+    }
+}
+
 Create Function reset_ball (direction) {
+    Call not_start ()
     ball_x = 632
     ball_y = 352
+
     ball_vx = direction * 7
     ball_vy = random.between(-3, 3)
+
     if ball_vy == 0 { ball_vy = 2 }
 }
 
@@ -110,6 +126,8 @@ Create Function bounce_from_paddle (paddle_y, paddle_velocity) {
 }
 
 Create glibfs.init { win::* }
+
+//Call not_start ()
 Call reset_ball (1)
 
 loop {
@@ -170,6 +188,7 @@ loop {
         right_score = 0
         left_paddle_y = 310
         right_paddle_y = 310
+        //Call not_start()
         Call reset_ball (1)
     }
 
