@@ -1,0 +1,133 @@
+import glibfs::Window
+import inputs::Keyboard
+
+let !mut body = [[320, 240]]   // one [x, y] per piece, head first
+let !mut length = 1
+let !mut x = 320
+let !mut y = 240
+let !mut dx = 0
+let !mut dy = 0
+let !mut alive = True
+let !mut hit = False
+let !mut score = "Score: 0"
+let !mut message = ""
+
+Create glibfs.mainwindow as Variable win {
+    res: 640, 480;
+    resizable: false;
+    fill: hex "#000000";
+    title: "Snake Game";
+}
+Create glibfs.rect as Variable apple {
+    parent: win;
+    pos: 0, 0;
+    size: wh 20, 20;
+    color: { fill: hex "#EE0000"; }
+}
+// Draws one square at every position in `body`.
+Create glibfs.rectlist as Variable snake {
+    parent: win;
+    points: body;
+    size: wh 20, 20;
+    color: { fill: hex "#FFFFFF"; }
+}
+Create glibfs.rect as Variable top_bar_border {
+    parent: win;
+    pos: 0, 35;
+    size: wh 640, 5;
+    color: { fill: hex "#FFFFFF"; };
+}
+Create glibfs.label as Variable score_label {
+    parent: win;
+    pos: 265, 5;
+    size: wh 100, 24;
+    text: score;
+    font: { size: px 16; color: hex "#FFFFFF"; }
+}
+Create glibfs.label as Variable message_label {
+    parent: win;
+    pos: center;
+    size: wh 420, 50;
+    text: message;
+    font: { size: px 22; color: hex "#FFFFFF"; format: { bold: true; } }
+}
+
+// Sets `hit` if `cell` is one of the first `count` pieces of the snake.
+Create Function check_snake (cell, count) {
+    hit = False
+    for !var !mut i in int count {
+        if body.[i] == cell {
+            hit = True
+            break
+        }
+    }
+}
+
+// Picks random cells until one is free and below the score bar.
+Create Function spawn_apple () {
+    let !mut free = False
+    while free == False {
+        apple.modify { pos: random grid px 20; }
+        Call check_snake (apple.pos, length)
+        free = hit == False && apple.pos.y >= 40
+    }
+}
+
+Create Function reset_game () {
+    x = 320
+    y = 240
+    dx = 0
+    dy = 0
+    body = [[x, y]]
+    length = 1
+    alive = True
+    score = "Score: 0"
+    message = ""
+    Call spawn_apple ()
+}
+
+Create Function end_game (text) {
+    alive = False
+    message = text
+}
+
+Create Function move_snake () {
+    x += dx
+    y += dy
+    let head = [x, y]
+    let ate = head == apple.pos
+    if ate { length += 1 }
+
+    // The tail moves out of the way on this turn, so it is not checked.
+    Call check_snake (head, length - 1)
+    if hit || x < 0 || x > 620 || y < 40 || y > 460 {
+        Call end_game ("Game over. Press R to restart.")
+    } else {
+        body = body.prepend[head].take[length]
+        if ate {
+            score = "Score: " + (length - 1)
+            // 32 columns x 22 rows: the snake fills the whole board.
+            if length == 704 { Call end_game ("You win! Press R to play again.") }
+            else { Call spawn_apple () }
+        }
+    }
+}
+
+Create glibfs.init { win::* }
+Call reset_game ()
+
+loop {
+    if win.open == False { Exit 0 }
+    Wait Ms 120
+
+    if input.keyboard.key_pressed("r") && alive == False { Call reset_game () }
+
+    // Only 90-degree turns are accepted, so the snake cannot reverse into itself.
+    if input.keyboard.key_pressed("arr_left") && dx == 0 { dx = -20; dy = 0 }
+    else if input.keyboard.key_pressed("arr_right") && dx == 0 { dx = 20; dy = 0 }
+    else if input.keyboard.key_pressed("arr_up") && dy == 0 { dx = 0; dy = -20 }
+    else if input.keyboard.key_pressed("arr_down") && dy == 0 { dx = 0; dy = 20 }
+    else if input.keyboard.key_pressed("q") { Exit }
+
+    if alive && (dx != 0 || dy != 0) { Call move_snake () }
+}
