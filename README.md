@@ -14,7 +14,7 @@ PFS is still in early days, and it is missing many features.**
 >
 > I will try to fix as much issues as possible, but not every feature requests will be implemented.
 
-Current PFS version: [v0.8.0](https://github.com/darealzoko/PFS-lang/releases/tag/b0.8.0)
+Current PFS version: [v1.0.0](https://github.com/darealzoko/PFS-lang/releases/tag/b0.8.0)
 <!-- the youtube link is of course the rick roll -->
 Indev PFS version: [v1.0.0](https://youtu.be/dQw4w9WgXcQ) (adding GUI library)
 
