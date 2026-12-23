@@ -14,7 +14,7 @@ PFS is still in early days, and it is missing many features.**
 >
 > I do not guarantee that the syntax will not change between an update and another.
 >
-> I will try to fix as much as issues as possible, but not every feature requests will be implemented.
+> I will try to fix as much issues as possible, but not every feature requests will be implemented.
 
 </p>
 <b>
