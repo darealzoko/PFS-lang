@@ -14,16 +14,16 @@ PFS is still in early days, and it is missing many features.**
 >
 > I will try to fix as much issues as possible, but not every feature requests will be implemented.
 
-Current PFS version: [v1.0.0](https://github.com/darealzoko/PFS-lang/releases/tag/b0.8.0)
+Current PFS version: [v1.0.1](https://github.com/darealzoko/PFS-lang/releases/tag/v1.0.1)
 <!-- the youtube link is of course the rick roll -->
-Indev PFS version: [v1.0.0](https://youtu.be/dQw4w9WgXcQ) (adding GUI library)
+Indev PFS version: [v1.0.2](https://youtu.be/dQw4w9WgXcQ)
 
 [Documentation](pfs-documentation.html)
 
 [Releases](https://github.com/darealzoko/PFS-lang/releases)
 
-[Download compiler](https://github.com/darealzoko/PFS-lang/releases/download/v1.0.0/pfs-compiler.zip)
+[Download compiler](https://github.com/darealzoko/PFS-lang/releases/download/v1.0.1/pfs-compiler.zip)
 
-[Download source code](https://github.com/darealzoko/PFS-lang/releases/download/v1.0.0/pfs-source-code.zip)
+[Download source code](https://github.com/darealzoko/PFS-lang/releases/download/v1.0.1/pfs-source-code.zip)
 
 [Main github page](https://github.com/darealzoko/PFS-lang)
