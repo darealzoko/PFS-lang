@@ -22,8 +22,8 @@ Indev PFS version: [v1.0.0](https://youtu.be/dQw4w9WgXcQ) (adding GUI library)
 
 [Releases](https://github.com/darealzoko/PFS-lang/releases)
 
-[Download compiler](https://github.com/darealzoko/PFS-lang/releases/download/b0.8.0/pfs-compiler.zip)
+[Download compiler](https://github.com/darealzoko/PFS-lang/releases/download/v1.0.0/pfs-compiler.zip)
 
-[Download source code](https://github.com/darealzoko/PFS-lang/releases/download/b0.8.0/pfs-source-code.zip)
+[Download source code](https://github.com/darealzoko/PFS-lang/releases/download/v1.0.0/pfs-source-code.zip)
 
 [Main github page](https://github.com/darealzoko/PFS-lang)
