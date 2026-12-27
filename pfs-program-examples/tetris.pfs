@@ -1,0 +1,755 @@
+// ============================================================
+//  TETRIS  -  written for PFS 1.0.1
+//
+//  Run it:  pfs run tetris.pfs      (then click the game window)
+//
+//  LEFT / RIGHT   move              UP or X    rotate clockwise
+//  DOWN           soft drop         Z or W     rotate counter-clockwise
+//  SPACE          hard drop         C          hold
+//  P              pause             R          restart (paused / game over)
+//  Q or ESC       quit
+// ============================================================
+
+import glibfs::Window
+import inputs::Keyboard
+import random
+
+// ---------- SETTINGS ----------
+let start_level = 1
+let ghost_on = True       // shows where the piece will land
+let hold_on = True        // lets you keep a piece for later
+
+// ---------- LAYOUT ----------
+let cell = 30
+let board_x = 150
+let board_y = 20
+let hold_box_x = 12
+let next_box_x = 462
+let box_y = 52
+
+// ---------- PIECES ----------
+// shapes.[piece].[rotation] = 4 cells [x, y].  Order: I O T S Z J L
+let i_shape = [[[0, 1], [1, 1], [2, 1], [3, 1]], [[2, 0], [2, 1], [2, 2], [2, 3]], [[0, 2], [1, 2], [2, 2], [3, 2]], [[1, 0], [1, 1], [1, 2], [1, 3]]]
+let o_cells = [[1, 0], [2, 0], [1, 1], [2, 1]]
+let o_shape = [o_cells, o_cells, o_cells, o_cells]
+let t_shape = [[[1, 0], [0, 1], [1, 1], [2, 1]], [[1, 0], [1, 1], [2, 1], [1, 2]], [[0, 1], [1, 1], [2, 1], [1, 2]], [[1, 0], [0, 1], [1, 1], [1, 2]]]
+let s_shape = [[[1, 0], [2, 0], [0, 1], [1, 1]], [[1, 0], [1, 1], [2, 1], [2, 2]], [[1, 1], [2, 1], [0, 2], [1, 2]], [[0, 0], [0, 1], [1, 1], [1, 2]]]
+let z_shape = [[[0, 0], [1, 0], [1, 1], [2, 1]], [[2, 0], [1, 1], [2, 1], [1, 2]], [[0, 1], [1, 1], [1, 2], [2, 2]], [[1, 0], [0, 1], [1, 1], [0, 2]]]
+let j_shape = [[[0, 0], [0, 1], [1, 1], [2, 1]], [[1, 0], [2, 0], [1, 1], [1, 2]], [[0, 1], [1, 1], [2, 1], [2, 2]], [[1, 0], [1, 1], [0, 2], [1, 2]]]
+let l_shape = [[[2, 0], [0, 1], [1, 1], [2, 1]], [[1, 0], [1, 1], [1, 2], [2, 2]], [[0, 1], [1, 1], [2, 1], [0, 2]], [[0, 0], [1, 0], [1, 1], [1, 2]]]
+let shapes = [i_shape, o_shape, t_shape, s_shape, z_shape, j_shape, l_shape]
+
+// Wall kicks (Super Rotation System), clockwise, indexed by starting rotation.
+// Counter-clockwise uses the same offsets with the sign flipped.
+let jlstz_kicks = [[[0, 0], [-1, 0], [-1, -1], [0, 2], [-1, 2]], [[0, 0], [1, 0], [1, 1], [0, -2], [1, -2]], [[0, 0], [1, 0], [1, -1], [0, 2], [1, 2]], [[0, 0], [-1, 0], [-1, 1], [0, -2], [-1, -2]]]
+let i_kicks = [[[0, 0], [-2, 0], [1, 0], [-2, 1], [1, -2]], [[0, 0], [-1, 0], [2, 0], [-1, -2], [2, 1]], [[0, 0], [2, 0], [-1, 0], [2, -1], [-1, 2]], [[0, 0], [1, 0], [-2, 0], [1, 2], [-2, -1]]]
+
+// ---------- RULES ----------
+// frames per row for levels 1, 2, 3 ... (the last value is the top speed)
+let fall_delays = [48, 43, 38, 33, 28, 23, 18, 13, 8, 6, 5, 5, 5, 4, 4, 4, 3, 3, 2]
+let line_points = [0, 100, 300, 500, 800]     // multiplied by the level
+let lock_frames = 30                          // time to slide before locking
+let max_lock_resets = 15
+let das_frames = 11                           // delay before a held arrow repeats
+
+// ---------- GAME STATE ----------
+// The board is 10 x 22. The top 2 rows are hidden spawn space.
+let empty_row = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+let !mut board = []
+let !mut state = "play"       // play, clear, paused, over
+let !mut piece = 0
+let !mut rot = 0
+let !mut px = 3
+let !mut py = 0
+let !mut next_piece = 0
+let !mut held = -1            // -1 = nothing on hold
+let !mut can_hold = True
+let !mut bag = []
+let !mut bag_size = 0
+let !mut drawn = 0
+
+let !mut score = 0
+let !mut best = 0
+let !mut lines = 0
+let !mut level = 1
+let !mut level_lines = 0
+
+let !mut fall_timer = 0
+let !mut lock_timer = 0
+let !mut lock_resets = 0
+let !mut lowest_y = 0
+let !mut left_frames = 0
+let !mut right_frames = 0
+let !mut down_frames = 0
+let !mut clear_timer = 0
+let !mut full_count = 0
+
+let !mut fits = True          // "return values" of the functions below
+let !mut is_full = False
+let !mut pts = []
+let !mut drop_rows = 0
+let !mut dirty = True
+
+// ---------- THINGS TO DRAW ----------
+// locked blocks, one list per colour
+let !mut lock_0 = []
+let !mut lock_1 = []
+let !mut lock_2 = []
+let !mut lock_3 = []
+let !mut lock_4 = []
+let !mut lock_5 = []
+let !mut lock_6 = []
+// moving, next and held pieces, one list per colour
+let !mut add_0 = []
+let !mut add_1 = []
+let !mut add_2 = []
+let !mut add_3 = []
+let !mut add_4 = []
+let !mut add_5 = []
+let !mut add_6 = []
+// what is on screen
+let !mut view_0 = []
+let !mut view_1 = []
+let !mut view_2 = []
+let !mut view_3 = []
+let !mut view_4 = []
+let !mut view_5 = []
+let !mut view_6 = []
+let !mut ghost_pts = []
+let !mut flash_pts = []
+let !mut shade_pts = []
+let !mut message = ""
+let !mut hint = ""
+
+// the empty squares of the playfield
+let !mut grid_pts = []
+for !var !mut gy in int 20 {
+    for !var !mut gx in int 10 {
+        grid_pts = grid_pts + [[board_x + gx * cell, board_y + gy * cell]]
+    }
+}
+
+// ---------- WINDOW (drawn in this order, back to front) ----------
+Create glibfs.mainwindow as Variable win {
+    res: 600, 640;
+    resizable: false;
+    fill: hex "#101018";
+    title: "Tetris";
+}
+
+Create glibfs.rect as Variable frame {
+    parent: win; pos: 146, 16; size: wh 307, 607;
+    color: { fill: hex "#8A8AA8"; };
+}
+Create glibfs.rect as Variable well {
+    parent: win; pos: 149, 19; size: wh 301, 601;
+    color: { fill: hex "#000000"; };
+}
+Create glibfs.rectlist as Variable grid {
+    parent: win; size: wh 29, 29; points: grid_pts;
+    color: { fill: hex "#15151F"; };
+}
+Create glibfs.rect as Variable hold_box {
+    parent: win; pos: 12, 52; size: wh 126, 96;
+    color: { fill: hex "#000000"; border: { enabled: true; width: px 2; color: hex "#8A8AA8"; }; };
+}
+Create glibfs.rect as Variable next_box {
+    parent: win; pos: 462, 52; size: wh 126, 96;
+    color: { fill: hex "#000000"; border: { enabled: true; width: px 2; color: hex "#8A8AA8"; }; };
+}
+Create glibfs.rectlist as Variable ghost {
+    parent: win; size: wh 29, 29; points: ghost_pts;
+    color: { fill: none; border: { enabled: true; width: px 2; color: hex "#8A8AA8"; }; };
+}
+
+// The seven colours: I cyan, O yellow, T purple, S green, Z red, J blue, L orange
+Create glibfs.rectlist as Variable blocks_i {
+    parent: win; size: wh 29, 29; points: view_0;
+    color: { fill: hex "#00E5F0"; };
+}
+Create glibfs.rectlist as Variable blocks_o {
+    parent: win; size: wh 29, 29; points: view_1;
+    color: { fill: hex "#F5D800"; };
+}
+Create glibfs.rectlist as Variable blocks_t {
+    parent: win; size: wh 29, 29; points: view_2;
+    color: { fill: hex "#A935E8"; };
+}
+Create glibfs.rectlist as Variable blocks_s {
+    parent: win; size: wh 29, 29; points: view_3;
+    color: { fill: hex "#2FD62F"; };
+}
+Create glibfs.rectlist as Variable blocks_z {
+    parent: win; size: wh 29, 29; points: view_4;
+    color: { fill: hex "#F02828"; };
+}
+Create glibfs.rectlist as Variable blocks_j {
+    parent: win; size: wh 29, 29; points: view_5;
+    color: { fill: hex "#2858F0"; };
+}
+Create glibfs.rectlist as Variable blocks_l {
+    parent: win; size: wh 29, 29; points: view_6;
+    color: { fill: hex "#F58A00"; };
+}
+Create glibfs.rectlist as Variable flash {
+    parent: win; size: wh 29, 29; points: flash_pts;
+    color: { fill: hex "#FFFFFF"; };
+}
+
+// ---------- TEXT ----------
+Create glibfs.label as Variable hold_title {
+    parent: win; pos: 12, 20; size: wh 126, 24;
+    text: "HOLD";
+    font: { size: px 18; color: hex "#FFFFFF"; format: { bold: true; }; };
+}
+Create glibfs.label as Variable next_title {
+    parent: win; pos: 462, 20; size: wh 126, 24;
+    text: "NEXT";
+    font: { size: px 18; color: hex "#FFFFFF"; format: { bold: true; }; };
+}
+Create glibfs.label as Variable score_title {
+    parent: win; pos: 12, 180; size: wh 126, 20;
+    text: "SCORE";
+    font: { size: px 14; color: hex "#9A9AB8"; };
+}
+Create glibfs.label as Variable score_value {
+    parent: win; pos: 12, 202; size: wh 126, 28;
+    text: score;
+    font: { size: px 22; color: hex "#FFFFFF"; format: { bold: true; }; };
+}
+Create glibfs.label as Variable level_title {
+    parent: win; pos: 12, 250; size: wh 126, 20;
+    text: "LEVEL";
+    font: { size: px 14; color: hex "#9A9AB8"; };
+}
+Create glibfs.label as Variable level_value {
+    parent: win; pos: 12, 272; size: wh 126, 28;
+    text: level;
+    font: { size: px 22; color: hex "#FFFFFF"; format: { bold: true; }; };
+}
+Create glibfs.label as Variable lines_title {
+    parent: win; pos: 12, 320; size: wh 126, 20;
+    text: "LINES";
+    font: { size: px 14; color: hex "#9A9AB8"; };
+}
+Create glibfs.label as Variable lines_value {
+    parent: win; pos: 12, 342; size: wh 126, 28;
+    text: lines;
+    font: { size: px 22; color: hex "#FFFFFF"; format: { bold: true; }; };
+}
+Create glibfs.label as Variable best_title {
+    parent: win; pos: 12, 390; size: wh 126, 20;
+    text: "BEST";
+    font: { size: px 14; color: hex "#9A9AB8"; };
+}
+Create glibfs.label as Variable best_value {
+    parent: win; pos: 12, 412; size: wh 126, 28;
+    text: best;
+    font: { size: px 22; color: hex "#FFFFFF"; format: { bold: true; }; };
+}
+Create glibfs.label as Variable keys_1 {
+    parent: win; pos: 456, 390; size: wh 138, 20;
+    text: "Arrows: move";
+    font: { size: px 13; color: hex "#9A9AB8"; };
+}
+Create glibfs.label as Variable keys_2 {
+    parent: win; pos: 456, 414; size: wh 138, 20;
+    text: "Up / X: rotate";
+    font: { size: px 13; color: hex "#9A9AB8"; };
+}
+Create glibfs.label as Variable keys_3 {
+    parent: win; pos: 456, 438; size: wh 138, 20;
+    text: "Z / W: rotate back";
+    font: { size: px 13; color: hex "#9A9AB8"; };
+}
+Create glibfs.label as Variable keys_4 {
+    parent: win; pos: 456, 462; size: wh 138, 20;
+    text: "Space: hard drop";
+    font: { size: px 13; color: hex "#9A9AB8"; };
+}
+Create glibfs.label as Variable keys_5 {
+    parent: win; pos: 456, 486; size: wh 138, 20;
+    text: "C: hold";
+    font: { size: px 13; color: hex "#9A9AB8"; };
+}
+Create glibfs.label as Variable keys_6 {
+    parent: win; pos: 456, 510; size: wh 138, 20;
+    text: "P: pause   Q: quit";
+    font: { size: px 13; color: hex "#9A9AB8"; };
+}
+
+// pause / game over banner
+Create glibfs.rectlist as Variable shade {
+    parent: win; size: wh 301, 110; points: shade_pts;
+    color: { fill: hex "#000000"; border: { enabled: true; width: px 2; color: hex "#FFFFFF"; }; };
+}
+Create glibfs.label as Variable message_label {
+    parent: win; pos: 150, 275; size: wh 300, 40;
+    text: message;
+    font: { size: px 30; color: hex "#FFFFFF"; format: { bold: true; }; };
+}
+Create glibfs.label as Variable hint_label {
+    parent: win; pos: 150, 325; size: wh 300, 24;
+    text: hint;
+    font: { size: px 15; color: hex "#C8C8E0"; };
+}
+
+// ============================================================
+//  FUNCTIONS
+//  PFS has no return values, and a function can overwrite its
+//  caller's variables, so every function uses its own names.
+// ============================================================
+
+// fits = can this piece be at this place?
+Create Function check_fit (f_piece, f_rot, f_x, f_y) {
+    fits = True
+    let f_cells = shapes.[f_piece].[f_rot]
+    for !var !mut f_i in int 4 {
+        let f_cx = f_x + f_cells.[f_i].[0]
+        let f_cy = f_y + f_cells.[f_i].[1]
+        // bounds first: || and && do not short-circuit in PFS
+        if f_cx < 0 || f_cx > 9 || f_cy < 0 || f_cy > 21 { fits = False; break }
+        if board.[f_cy].[f_cx] != 0 { fits = False; break }
+    }
+}
+
+// drop_rows = how far the current piece can fall
+Create Function measure_drop () {
+    drop_rows = 0
+    loop {
+        Call check_fit (piece, rot, px, py + drop_rows + 1)
+        if fits == False { break }
+        drop_rows += 1
+    }
+}
+
+// pts = screen positions of a piece's blocks, skipping those above min_y
+Create Function piece_points (pp_piece, pp_rot, pp_left, pp_top, pp_min_y) {
+    pts = []
+    let pp_cells = shapes.[pp_piece].[pp_rot]
+    for !var !mut pp_i in int 4 {
+        let pp_y = pp_top + pp_cells.[pp_i].[1] * cell
+        if pp_y >= pp_min_y { pts = pts + [[pp_left + pp_cells.[pp_i].[0] * cell, pp_y]] }
+    }
+}
+
+Create Function add_colour (ac_colour, ac_points) {
+    if ac_colour == 0 { add_0 = add_0 + ac_points }
+    else if ac_colour == 1 { add_1 = add_1 + ac_points }
+    else if ac_colour == 2 { add_2 = add_2 + ac_points }
+    else if ac_colour == 3 { add_3 = add_3 + ac_points }
+    else if ac_colour == 4 { add_4 = add_4 + ac_points }
+    else if ac_colour == 5 { add_5 = add_5 + ac_points }
+    else { add_6 = add_6 + ac_points }
+}
+
+// a piece centred inside the HOLD or NEXT box
+Create Function draw_preview (dp_piece, dp_box_x) {
+    let !mut dp_left = dp_box_x + 18
+    let !mut dp_top = box_y + 18
+    if dp_piece <= 1 { dp_left = dp_box_x + 3 }
+    if dp_piece == 0 { dp_top = box_y + 3 }
+    Call piece_points (dp_piece, 0, dp_left, dp_top, 0)
+    Call add_colour (dp_piece, pts)
+}
+
+Create Function draw () {
+    add_0 = []; add_1 = []; add_2 = []; add_3 = []; add_4 = []; add_5 = []; add_6 = []
+    let !mut new_ghost = []
+
+    if state == "play" || state == "paused" {
+        let d_left = board_x + px * cell
+        if ghost_on {
+            Call measure_drop ()
+            Call piece_points (piece, rot, d_left, board_y + (py + drop_rows - 2) * cell, board_y)
+            new_ghost = pts
+        }
+        Call piece_points (piece, rot, d_left, board_y + (py - 2) * cell, board_y)
+        Call add_colour (piece, pts)
+    }
+    Call draw_preview (next_piece, next_box_x)
+    if held >= 0 { Call draw_preview (held, hold_box_x) }
+
+    ghost_pts = new_ghost
+    view_0 = lock_0 + add_0
+    view_1 = lock_1 + add_1
+    view_2 = lock_2 + add_2
+    view_3 = lock_3 + add_3
+    view_4 = lock_4 + add_4
+    view_5 = lock_5 + add_5
+    view_6 = lock_6 + add_6
+    dirty = False
+}
+
+// rebuild the colour lists from the board (only after it changes)
+Create Function rebuild_stack () {
+    let !mut r0 = []
+    let !mut r1 = []
+    let !mut r2 = []
+    let !mut r3 = []
+    let !mut r4 = []
+    let !mut r5 = []
+    let !mut r6 = []
+    for !var !mut r_row in int 20 {
+        let r_line = board.[r_row + 2]
+        for !var !mut r_col in int 10 {
+            let r_value = r_line.[r_col]
+            if r_value != 0 {
+                let r_point = [[board_x + r_col * cell, board_y + r_row * cell]]
+                if r_value == 1 { r0 = r0 + r_point }
+                else if r_value == 2 { r1 = r1 + r_point }
+                else if r_value == 3 { r2 = r2 + r_point }
+                else if r_value == 4 { r3 = r3 + r_point }
+                else if r_value == 5 { r4 = r4 + r_point }
+                else if r_value == 6 { r5 = r5 + r_point }
+                else { r6 = r6 + r_point }
+            }
+        }
+    }
+    lock_0 = r0
+    lock_1 = r1
+    lock_2 = r2
+    lock_3 = r3
+    lock_4 = r4
+    lock_5 = r5
+    lock_6 = r6
+    dirty = True
+}
+
+Create Function show_banner (title_text, hint_text) {
+    message = title_text
+    hint = hint_text
+    shade_pts = [[150, 260]]
+}
+
+Create Function hide_banner () {
+    message = ""
+    hint = ""
+    shade_pts = []
+}
+
+Create Function game_over () {
+    state = "over"
+    if score > best { best = score }
+    Call show_banner ("GAME OVER", "Press R to play again")
+    dirty = True
+}
+
+// drawn = next piece from a shuffled bag holding one of each of the 7
+Create Function draw_from_bag () {
+    if bag_size == 0 {
+        bag = [0, 1, 2, 3, 4, 5, 6]
+        bag_size = 7
+    }
+    let b_pick = random.between(0, bag_size - 1)
+    drawn = bag.[b_pick]
+    let !mut b_rest = []
+    for !var !mut b_i in int bag_size {
+        if b_i != b_pick { b_rest = b_rest + [bag.[b_i]] }
+    }
+    bag = b_rest
+    bag_size -= 1
+}
+
+Create Function spawn (s_piece) {
+    piece = s_piece
+    rot = 0
+    px = 3
+    py = 0
+    fall_timer = 0
+    lock_timer = 0
+    lock_resets = 0
+    lowest_y = 0
+    dirty = True
+    Call check_fit (piece, rot, px, py)
+    if fits == False { Call game_over () }
+    else {
+        // step down out of the hidden rows if there is room
+        for !var !mut s_step in int 2 {
+            Call check_fit (piece, rot, px, py + 1)
+            if fits { py += 1 }
+        }
+        lowest_y = py
+    }
+}
+
+Create Function next_turn () {
+    let n_current = next_piece
+    Call draw_from_bag ()
+    next_piece = drawn
+    can_hold = True
+    Call spawn (n_current)
+}
+
+Create Function hold_piece () {
+    if hold_on && can_hold {
+        let h_old = held
+        held = piece
+        if h_old < 0 { Call next_turn () }
+        else { Call spawn (h_old) }
+        can_hold = False
+    }
+}
+
+// a successful move or turn gives a little more time before locking
+Create Function reset_lock () {
+    if lock_timer > 0 && lock_resets < max_lock_resets {
+        lock_timer = 0
+        lock_resets += 1
+    }
+}
+
+Create Function shift (sh_dx) {
+    Call check_fit (piece, rot, px + sh_dx, py)
+    if fits {
+        px += sh_dx
+        dirty = True
+        Call reset_lock ()
+    }
+}
+
+// turn = 1 (clockwise) or -1 (counter-clockwise)
+Create Function rotate (turn) {
+    if piece != 1 {
+        let !mut to_rot = rot + turn
+        if to_rot > 3 { to_rot = 0 }
+        if to_rot < 0 { to_rot = 3 }
+        let !mut kick_row = rot
+        if turn < 0 { kick_row = to_rot }
+        let !mut kicks = jlstz_kicks.[kick_row]
+        if piece == 0 { kicks = i_kicks.[kick_row] }
+
+        // try in place, then nudged away from walls, floor and blocks
+        for !var !mut k in int 5 {
+            let kx = kicks.[k].[0] * turn
+            let ky = kicks.[k].[1] * turn
+            Call check_fit (piece, to_rot, px + kx, py + ky)
+            if fits {
+                rot = to_rot
+                px += kx
+                py += ky
+                dirty = True
+                Call reset_lock ()
+                break
+            }
+        }
+    }
+}
+
+// is_full = is every cell of this row taken?
+Create Function check_row (cr_row) {
+    is_full = True
+    let cr_line = board.[cr_row]
+    for !var !mut cr_col in int 10 {
+        if cr_line.[cr_col] == 0 { is_full = False; break }
+    }
+}
+
+// write the current piece into the board, then look for full lines
+Create Function lock_piece () {
+    let l_cells = shapes.[piece].[rot]
+    let !mut l_board = []
+    let !mut l_visible = False
+    for !var !mut l_row in int 22 {
+        let !mut l_line = board.[l_row]
+        for !var !mut l_i in int 4 {
+            if py + l_cells.[l_i].[1] == l_row {
+                let l_target = px + l_cells.[l_i].[0]
+                let !mut l_new = []
+                for !var !mut l_col in int 10 {
+                    if l_col == l_target { l_new = l_new + [piece + 1] }
+                    else { l_new = l_new + [l_line.[l_col]] }
+                }
+                l_line = l_new
+                if l_row >= 2 { l_visible = True }
+            }
+        }
+        l_board = l_board + [l_line]
+    }
+    board = l_board
+    Call rebuild_stack ()
+
+    full_count = 0
+    let !mut l_flash = []
+    for !var !mut l_check in int 22 {
+        Call check_row (l_check)
+        if is_full {
+            full_count += 1
+            for !var !mut l_x in int 10 {
+                if l_check >= 2 { l_flash = l_flash + [[board_x + l_x * cell, board_y + (l_check - 2) * cell]] }
+            }
+        }
+    }
+
+    if full_count > 0 {
+        state = "clear"
+        clear_timer = 0
+        flash_pts = l_flash
+    } else if l_visible == False {
+        Call game_over ()       // locked completely above the playfield
+    } else {
+        Call next_turn ()
+    }
+}
+
+// remove the full lines and score them
+Create Function clear_lines () {
+    let !mut c_board = []
+    for !var !mut c_row in int 22 {
+        Call check_row (c_row)
+        if is_full == False { c_board = c_board + [board.[c_row]] }
+    }
+    for !var !mut c_n in int full_count {
+        c_board = c_board.prepend[empty_row]
+    }
+    board = c_board
+
+    score += line_points.[full_count] * level
+    if score > best { best = score }
+    lines += full_count
+    level_lines += full_count
+    while level_lines >= 10 {
+        level_lines -= 10
+        level += 1
+    }
+
+    flash_pts = []
+    state = "play"
+    Call rebuild_stack ()
+    Call next_turn ()
+}
+
+Create Function hard_drop () {
+    Call measure_drop ()
+    py += drop_rows
+    score += 2 * drop_rows
+    if score > best { best = score }
+    Call lock_piece ()
+}
+
+// gravity and lock delay, once per frame
+Create Function fall (soft) {
+    let !mut delay = 2
+    if level <= 19 { delay = fall_delays.[level - 1] }
+    if soft && delay > 2 { delay = 2 }
+
+    Call check_fit (piece, rot, px, py + 1)
+    if fits {
+        fall_timer += 1
+        if fall_timer >= delay {
+            fall_timer = 0
+            py += 1
+            dirty = True
+            if soft {
+                score += 1
+                if score > best { best = score }
+            }
+            if py > lowest_y {
+                lowest_y = py
+                lock_timer = 0
+                lock_resets = 0
+            }
+        }
+    } else {
+        lock_timer += 1
+        if lock_timer >= lock_frames { Call lock_piece () }
+    }
+}
+
+Create Function new_game () {
+    board = []
+    for !var !mut ng_row in int 22 {
+        board = board + [empty_row]
+    }
+    state = "play"
+    score = 0
+    lines = 0
+    level = start_level
+    level_lines = 0
+    held = -1
+    bag = []
+    bag_size = 0
+    flash_pts = []
+    Call hide_banner ()
+    Call rebuild_stack ()
+    Call draw_from_bag ()
+    next_piece = drawn
+    Call next_turn ()
+}
+
+Create glibfs.init { win::* }
+Call new_game ()
+
+// ---------- MAIN LOOP (about 60 frames per second) ----------
+loop {
+    if win.open == False { Exit 0 }
+
+    // read every key once per frame so no press stays queued
+    let key_left = input.keyboard.key_pressed("arr_left")
+    let key_right = input.keyboard.key_pressed("arr_right")
+    let key_down = input.keyboard.key_pressed("arr_down")
+    let key_up = input.keyboard.key_pressed("arr_up")
+    let key_x = input.keyboard.key_pressed("x")
+    let key_z = input.keyboard.key_pressed("z")
+    let key_w = input.keyboard.key_pressed("w")
+    let key_space = input.keyboard.key_pressed("space")
+    let key_c = input.keyboard.key_pressed("c")
+    let key_p = input.keyboard.key_pressed("p")
+    let key_r = input.keyboard.key_pressed("r")
+    let key_q = input.keyboard.key_pressed("q")
+    let key_esc = input.keyboard.key_pressed("escape")
+    let hold_left = input.keyboard.key_held("arr_left")
+    let hold_right = input.keyboard.key_held("arr_right")
+    let hold_down = input.keyboard.key_held("arr_down")
+
+    if key_q || key_esc { Exit 0 }
+
+    // auto-repeat for held arrows
+    let !mut go_left = key_left
+    let !mut go_right = key_right
+    if hold_left { left_frames += 1 } else { left_frames = 0 }
+    if hold_right { right_frames += 1 } else { right_frames = 0 }
+    if left_frames >= das_frames { left_frames -= 2; go_left = True }
+    if right_frames >= das_frames { right_frames -= 2; go_right = True }
+
+    if state == "play" {
+        if key_p {
+            state = "paused"
+            Call show_banner ("PAUSED", "P: resume    R: restart")
+        } else {
+            if key_c { Call hold_piece () }
+            // every action checks the state: holding can end the game
+            if state == "play" && (key_up || key_x) { Call rotate (1) }
+            if state == "play" && (key_z || key_w) { Call rotate (-1) }
+            if state == "play" && go_left { Call shift (-1) }
+            if state == "play" && go_right { Call shift (1) }
+            if state == "play" {
+                if key_space { Call hard_drop () }
+                else { Call fall (key_down || hold_down) }
+            }
+        }
+    } else if state == "clear" {
+        // blink the full lines before removing them
+        clear_timer += 1
+        if clear_timer == 5 || clear_timer == 15 {
+            flash.modify { color: { fill: hex "#404050"; }; }
+        }
+        if clear_timer == 10 { flash.modify { color: { fill: hex "#FFFFFF"; }; } }
+        if clear_timer >= 20 {
+            flash.modify { color: { fill: hex "#FFFFFF"; }; }
+            Call clear_lines ()
+        }
+    } else if state == "paused" {
+        if key_p {
+            state = "play"
+            Call hide_banner ()
+        }
+        if key_r { Call new_game () }
+    } else if key_r {
+        Call new_game ()
+    }
+
+    if dirty { Call draw () }
+
+    Wait Ms 16
+}
