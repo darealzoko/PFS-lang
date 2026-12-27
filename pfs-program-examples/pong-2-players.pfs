@@ -1,0 +1,629 @@
+
+import glibfs::Window
+import inputs::Keyboard
+import random
+
+let width = 1280
+let height = 720
+let paddle_width = 12
+let paddle_height = 100
+let paddle_speed = 10
+let ball_size = 16
+let left_paddle_x = 32
+let right_paddle_x = 1236
+
+let !mut left_paddle_y = 310
+let !mut right_paddle_y = 310
+let !mut left_paddle_velocity = 0
+let !mut right_paddle_velocity = 0
+
+let !mut left_paddle_points = [[left_paddle_x, left_paddle_y]]
+let !mut right_paddle_points = [[right_paddle_x, right_paddle_y]]
+
+let !mut left_score = 0
+let !mut right_score = 0
+
+let !mut ball_x = 632
+let !mut ball_y = 352
+let !mut ball_vx = 0
+let !mut ball_vy = 0
+
+let !mut hit_offset = 0
+
+// CONSECUTIVE REBOUNDS
+
+let !mut rally_returns = 0
+let !mut next_speed = 10
+
+// LEVEL AND SPEED
+
+let !mut level = 0
+let !mut speed_percent = 100
+let !mut a = 7
+
+// TEXT
+
+let !mut level_text = "Level 0"
+let !mut speed_text = "100%"
+let !mut rebound_text = "Consecutive Rebounds: 0"
+
+// COLOR SYSTEM
+
+let !mut color_index = 8
+
+// RAINBOW SYSTEM
+
+let !mut rainbow_mode = 0
+let !mut rainbow_index = 0
+let !mut rainbow_tick = 0
+
+// MANUAL TEXT ANIMATION
+
+let !mut pulse_phase = 0
+let !mut pulse_steps = 0
+
+// BALL POINTS
+
+let !mut ball_points = [[ball_x + 4, ball_y], [ball_x + 8, ball_y], [ball_x, ball_y + 4], [ball_x + 4, ball_y + 4], [ball_x + 8, ball_y + 4], [ball_x + 12, ball_y + 4], [ball_x, ball_y + 8], [ball_x + 4, ball_y + 8], [ball_x + 8, ball_y + 8], [ball_x + 12, ball_y + 8], [ball_x + 4, ball_y + 12], [ball_x + 8, ball_y + 12]]
+
+// WINDOW
+
+Create glibfs.mainwindow as Variable win {
+    res: 1280, 720;
+    resizable: false;
+    fill: hex "#000000";
+    title: "Pong";
+}
+
+// MIDDLE LINE
+
+Create glibfs.rect as Variable middle_line {
+    parent: win;
+    size: wh 2, 720;
+    pos: 639, 0;
+    color: { fill: hex "#404040"; }
+}
+
+// PADDLES
+
+Create glibfs.rectlist as Variable left_paddle {
+    parent: win;
+    size: wh 12, 100;
+    points: left_paddle_points;
+    color: { fill: hex "#FFFFFF"; }
+}
+
+Create glibfs.rectlist as Variable right_paddle {
+    parent: win;
+    size: wh 12, 100;
+    points: right_paddle_points;
+    color: { fill: hex "#FFFFFF"; }
+}
+
+// BALL
+
+Create glibfs.rectlist as Variable ball {
+    parent: win;
+    size: wh 8, 8;
+    points: ball_points;
+    color: { fill: hex "#FFFFFF"; }
+}
+
+// SCORE LABELS
+
+Create glibfs.label as Variable left_score_label {
+    parent: win;
+    size: wh 60, 48;
+    pos: 560, 20;
+    text: left_score;
+    font: { size: px 36; color: hex "#FFFFFF"; }
+}
+
+Create glibfs.label as Variable right_score_label {
+    parent: win;
+    size: wh 60, 48;
+    pos: 660, 20;
+    text: right_score;
+    font: { size: px 36; color: hex "#FFFFFF"; }
+}
+
+// LEVEL LABEL
+
+Create glibfs.label as Variable level_label {
+    parent: win;
+    size: wh 120, 30;
+    pos: 580, 80;
+    text: level_text;
+    font: { size: px 22; color: hex "#FFFFFF"; }
+}
+
+// SPEED LABEL
+
+Create glibfs.label as Variable speed_label {
+    parent: win;
+    size: wh 120, 24;
+    pos: 590, 110;
+    text: speed_text;
+    font: { size: px 15; color: hex "#AAAAAA"; }
+}
+
+// CONSECUTIVE REBOUNDS LABEL
+
+Create glibfs.label as Variable rebound_label {
+    parent: win;
+    size: wh 300, 32;
+    pos: 490, 150;
+    text: rebound_text;
+    font: {
+        size: px 18;
+        color: hex "#FFFFFF";
+        format: {
+            bold: true;
+        };
+    };
+}
+
+// SET REBOUND COLOR
+
+Create Function set_rebound_color () {
+
+    if color_index == 0 {
+        rebound_label.modify {
+            font: { color: hex "#FF3030"; };
+        };
+    }
+
+    if color_index == 1 {
+        rebound_label.modify {
+            font: { color: hex "#66CCFF"; };
+        };
+    }
+
+    if color_index == 2 {
+        rebound_label.modify {
+            font: { color: hex "#32CD32"; };
+        };
+    }
+
+    if color_index == 3 {
+        rebound_label.modify {
+            font: { color: hex "#00FFFF"; };
+        };
+    }
+
+    if color_index == 4 {
+        rebound_label.modify {
+            font: { color: hex "#FF8C00"; };
+        };
+    }
+
+    if color_index == 5 {
+        rebound_label.modify {
+            font: { color: hex "#FFFF00"; };
+        };
+    }
+
+    if color_index == 6 {
+        rebound_label.modify {
+            font: { color: hex "#FF69B4"; };
+        };
+    }
+
+    if color_index == 7 {
+        rebound_label.modify {
+            font: { color: hex "#A020F0"; };
+        };
+    }
+
+    if color_index == 8 {
+        rebound_label.modify {
+            font: { color: hex "#00008B"; };
+        };
+    }
+}
+
+// RAINBOW COLOR FUNCTION
+
+Create Function set_rainbow_color () {
+
+    if rainbow_index == 0 {
+        left_score_label.modify { font: { color: hex "#FF3030"; }; };
+        right_score_label.modify { font: { color: hex "#FF3030"; }; };
+        level_label.modify { font: { color: hex "#FF3030"; }; };
+        speed_label.modify { font: { color: hex "#FF3030"; }; };
+        rebound_label.modify { font: { color: hex "#FF3030"; }; };
+    }
+
+    if rainbow_index == 1 {
+        left_score_label.modify { font: { color: hex "#66CCFF"; }; };
+        right_score_label.modify { font: { color: hex "#66CCFF"; }; };
+        level_label.modify { font: { color: hex "#66CCFF"; }; };
+        speed_label.modify { font: { color: hex "#66CCFF"; }; };
+        rebound_label.modify { font: { color: hex "#66CCFF"; }; };
+    }
+
+    if rainbow_index == 2 {
+        left_score_label.modify { font: { color: hex "#32CD32"; }; };
+        right_score_label.modify { font: { color: hex "#32CD32"; }; };
+        level_label.modify { font: { color: hex "#32CD32"; }; };
+        speed_label.modify { font: { color: hex "#32CD32"; }; };
+        rebound_label.modify { font: { color: hex "#32CD32"; }; };
+    }
+
+    if rainbow_index == 3 {
+        left_score_label.modify { font: { color: hex "#00FFFF"; }; };
+        right_score_label.modify { font: { color: hex "#00FFFF"; }; };
+        level_label.modify { font: { color: hex "#00FFFF"; }; };
+        speed_label.modify { font: { color: hex "#00FFFF"; }; };
+        rebound_label.modify { font: { color: hex "#00FFFF"; }; };
+    }
+
+    if rainbow_index == 4 {
+        left_score_label.modify { font: { color: hex "#FF8C00"; }; };
+        right_score_label.modify { font: { color: hex "#FF8C00"; }; };
+        level_label.modify { font: { color: hex "#FF8C00"; }; };
+        speed_label.modify { font: { color: hex "#FF8C00"; }; };
+        rebound_label.modify { font: { color: hex "#FF8C00"; }; };
+    }
+
+    if rainbow_index == 5 {
+        left_score_label.modify { font: { color: hex "#FFFF00"; }; };
+        right_score_label.modify { font: { color: hex "#FFFF00"; }; };
+        level_label.modify { font: { color: hex "#FFFF00"; }; };
+        speed_label.modify { font: { color: hex "#FFFF00"; }; };
+        rebound_label.modify { font: { color: hex "#FFFF00"; }; };
+    }
+
+    if rainbow_index == 6 {
+        left_score_label.modify { font: { color: hex "#FF69B4"; }; };
+        right_score_label.modify { font: { color: hex "#FF69B4"; }; };
+        level_label.modify { font: { color: hex "#FF69B4"; }; };
+        speed_label.modify { font: { color: hex "#FF69B4"; }; };
+        rebound_label.modify { font: { color: hex "#FF69B4"; }; };
+    }
+
+    if rainbow_index == 7 {
+        left_score_label.modify { font: { color: hex "#A020F0"; }; };
+        right_score_label.modify { font: { color: hex "#A020F0"; }; };
+        level_label.modify { font: { color: hex "#A020F0"; }; };
+        speed_label.modify { font: { color: hex "#A020F0"; }; };
+        rebound_label.modify { font: { color: hex "#A020F0"; }; };
+    }
+
+    if rainbow_index == 8 {
+        left_score_label.modify { font: { color: hex "#00008B"; }; };
+        right_score_label.modify { font: { color: hex "#00008B"; }; };
+        level_label.modify { font: { color: hex "#00008B"; }; };
+        speed_label.modify { font: { color: hex "#00008B"; }; };
+        rebound_label.modify { font: { color: hex "#00008B"; }; };
+    }
+}
+
+// SPEED INCREASE
+
+Create Function more_speed () {
+
+    a += 2
+
+    if ball_vx > 0 {
+        ball_vx += 2
+    } else if ball_vx < 0 {
+        ball_vx -= 2
+    }
+
+    level += 1
+    speed_percent = a * 100 / 7
+
+    color_index += 1
+
+    if color_index >= 9 {
+        color_index = 0
+    }
+
+    Call set_rebound_color ()
+
+    if level >= 100 {
+        rainbow_mode = 1
+        rainbow_index = 0
+        rainbow_tick = 0
+    }
+}
+
+// WAIT FOR SPACE
+
+Create Function not_start () {
+    while ball_vy == 0 {
+        if input.keyboard.key_pressed("space") {
+            break
+        } else {
+            ball_vx = 0
+            ball_vy = 0
+        }
+    }
+}
+
+// RESET BALL AND STREAK
+
+Create Function reset_ball (direction) {
+
+    rally_returns = 0
+    next_speed = 10
+
+    a = 7
+    level = 0
+    speed_percent = 100
+
+    color_index = 8
+
+    rainbow_mode = 0
+    rainbow_index = 0
+    rainbow_tick = 0
+
+    pulse_phase = 0
+    pulse_steps = 0
+
+    left_score_label.modify {
+        font: { color: hex "#FFFFFF"; };
+    };
+
+    right_score_label.modify {
+        font: { color: hex "#FFFFFF"; };
+    };
+
+    level_label.modify {
+        font: { color: hex "#FFFFFF"; };
+    };
+
+    speed_label.modify {
+        font: { color: hex "#AAAAAA"; };
+    };
+
+    rebound_label.modify {
+        font: { color: hex "#FFFFFF"; };
+    };
+
+    Call not_start ()
+
+    ball_x = 632
+    ball_y = 352
+
+    ball_vx = direction * a
+    ball_vy = random.between(-3, 3)
+
+    if ball_vy == 0 {
+        ball_vy = 2
+    }
+}
+
+// PADDLE COLLISION
+
+Create Function bounce_from_paddle (paddle_y, paddle_velocity) {
+
+    hit_offset = (ball_y + ball_size / 2 - (paddle_y + paddle_height / 2)) / (paddle_height / 2)
+
+    if hit_offset > 1 {
+        hit_offset = 1
+    }
+
+    if hit_offset < -1 {
+        hit_offset = -1
+    }
+
+    ball_vx = 0 - ball_vx
+    ball_vy = hit_offset * 7 + paddle_velocity * 0.25
+
+    if ball_vy > 8 {
+        ball_vy = 8
+    }
+
+    if ball_vy < -8 {
+        ball_vy = -8
+    }
+
+    if ball_vy > -1 && ball_vy < 1 {
+        if hit_offset < 0 {
+            ball_vy = -1.5
+        } else {
+            ball_vy = 1.5
+        }
+    }
+}
+
+// INITIALIZE
+
+Create glibfs.init { win::* }
+
+Call reset_ball (1)
+
+// MAIN LOOP
+
+loop {
+
+    if win.open == false || input.keyboard.key_pressed("q") {
+        Exit 0
+    }
+
+    // PADDLE MOVEMENT
+
+    left_paddle_velocity = 0
+    right_paddle_velocity = 0
+
+    // LEFT PLAYER: Z AND S (AZERTY)
+
+    if input.keyboard.key_held("z") && left_paddle_y >= paddle_speed {
+        left_paddle_y -= paddle_speed
+        left_paddle_velocity = 0 - paddle_speed
+    }
+
+    if input.keyboard.key_held("s") && left_paddle_y <= height - paddle_height - paddle_speed {
+        left_paddle_y += paddle_speed
+        left_paddle_velocity = paddle_speed
+    }
+
+    // RIGHT PLAYER: ARROW KEYS
+
+    if input.keyboard.key_held("arr_up") && right_paddle_y >= paddle_speed {
+        right_paddle_y -= paddle_speed
+        right_paddle_velocity = 0 - paddle_speed
+    }
+
+    if input.keyboard.key_held("arr_down") && right_paddle_y <= height - paddle_height - paddle_speed {
+        right_paddle_y += paddle_speed
+        right_paddle_velocity = paddle_speed
+    }
+
+    // BALL MOVEMENT
+
+    ball_x += ball_vx
+    ball_y += ball_vy
+
+    // WALL COLLISIONS
+
+    if ball_y < 0 {
+        ball_y = 0 - ball_y
+        ball_vy = 0 - ball_vy
+    }
+
+    if ball_y > height - ball_size {
+        ball_y = 2 * (height - ball_size) - ball_y
+        ball_vy = 0 - ball_vy
+    }
+
+    // LEFT PADDLE COLLISION
+
+    if ball_vx < 0 && ball_x <= left_paddle_x + paddle_width && ball_x + ball_size >= left_paddle_x && ball_y <= left_paddle_y + paddle_height && ball_y + ball_size >= left_paddle_y {
+
+        ball_x = left_paddle_x + paddle_width
+
+        Call bounce_from_paddle (left_paddle_y, left_paddle_velocity)
+
+        rally_returns += 1
+
+        pulse_phase = 1
+        pulse_steps = 0
+
+        if rally_returns >= next_speed {
+            Call more_speed ()
+            next_speed += 5
+        }
+    }
+
+    // RIGHT PADDLE COLLISION
+
+    if ball_vx > 0 && ball_x + ball_size >= right_paddle_x && ball_x <= right_paddle_x + paddle_width && ball_y <= right_paddle_y + paddle_height && ball_y + ball_size >= right_paddle_y {
+
+        ball_x = right_paddle_x - ball_size
+
+        Call bounce_from_paddle (right_paddle_y, right_paddle_velocity)
+
+        rally_returns += 1
+
+        pulse_phase = 1
+        pulse_steps = 0
+
+        if rally_returns >= next_speed {
+            Call more_speed ()
+            next_speed += 5
+        }
+    }
+
+    // SCORE AND MISSED BALL
+
+    if ball_x + ball_size < 0 {
+        right_score += 1
+        Call reset_ball (-1)
+    } else if ball_x > width {
+        left_score += 1
+        Call reset_ball (1)
+    }
+
+    // UPDATE TEXT
+
+    level_text = r"Level {level}"
+    speed_text = r"{speed_percent}%"
+    rebound_text = r"Consecutive Rebounds: {rally_returns}"
+
+    level_label.modify {
+        text: level_text;
+    };
+
+    speed_label.modify {
+        text: speed_text;
+    };
+
+    rebound_label.modify {
+        text: rebound_text;
+    };
+
+    // MANUAL PULSE ANIMATION
+
+    if pulse_phase == 1 {
+
+        rebound_label.modify {
+            size: wh +2, +2;
+            pos: -1, -1;
+        };
+
+        pulse_steps += 1
+
+        if pulse_steps >= 4 {
+            pulse_phase = 2
+        }
+    }
+
+    else if pulse_phase == 2 {
+
+        rebound_label.modify {
+            size: wh -2, -2;
+            pos: +1, +1;
+        };
+
+        pulse_steps -= 1
+
+        if pulse_steps <= 0 {
+            pulse_phase = 0
+        }
+    }
+
+    // RAINBOW ANIMATION AT LEVEL 100
+
+    if rainbow_mode == 1 {
+
+        rainbow_tick += 1
+
+        if rainbow_tick >= 4 {
+
+            rainbow_tick = 0
+
+            rainbow_index += 1
+
+            if rainbow_index >= 9 {
+                rainbow_index = 0
+            }
+
+            Call set_rainbow_color ()
+        }
+    }
+
+    // UPDATE POSITIONS
+
+    left_paddle_points = [[left_paddle_x, left_paddle_y]]
+    right_paddle_points = [[right_paddle_x, right_paddle_y]]
+
+    ball_points = [[ball_x + 4, ball_y], [ball_x + 8, ball_y], [ball_x, ball_y + 4], [ball_x + 4, ball_y + 4], [ball_x + 8, ball_y + 4], [ball_x + 12, ball_y + 4], [ball_x, ball_y + 8], [ball_x + 4, ball_y + 8], [ball_x + 8, ball_y + 8], [ball_x + 12, ball_y + 8], [ball_x + 4, ball_y + 12], [ball_x + 8, ball_y + 12]]
+
+    // RESET GAME WITH R
+
+    if input.keyboard.key_pressed("r") {
+
+        left_score = 0
+        right_score = 0
+
+        left_paddle_y = 310
+        right_paddle_y = 310
+
+        Call reset_ball (1)
+    }
+
+    Wait Ms 16
+}
