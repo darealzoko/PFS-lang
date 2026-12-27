@@ -80,7 +80,7 @@
 <p><strong>Language reference · CLI runtime · Random library · GUI · String processing</strong></p>
 <h1>PFS Documentation</h1>
 <p>Core syntax, compiler behavior, random library, GUI toolkit and the Doom memory-management library.</p>
-<p><strong>Language version:</strong> 1.0.0   <strong>Bytecode:</strong> PFSBC v14</p>
+<p><strong>Language version:</strong> 1.1.1   <strong>Bytecode:</strong> PFSBC v14</p>
 </header>
 <div aria-label="Display and language settings" class="toolbar"><button id="theme-toggle" type="button">Dark mode</button></div>
 <div class="layout">
@@ -106,7 +106,7 @@
 <li data-num="13"><details class="nav-chapter"><summary>Random library</summary><ul><li><a href="#pfs-13">Random library</a></li><li><a href="#pfs-13-1">13.1 random.between</a></li><li><a href="#pfs-13-2">13.2 random.whole_alphabet</a></li><li><a href="#pfs-13-3">13.3 Selective imports</a></li></ul></details></li>
 <li data-num="14"><details class="nav-chapter"><summary>Doom and memory management</summary><ul><li><a href="#pfs-14">Doom and memory management</a></li><li><a href="#pfs-14-1">14.1 Global manual-memory directive</a></li><li><a href="#pfs-14-2">14.2 Doom.Slayed</a></li><li><a href="#pfs-14-3">14.3 Doom.NoChainsaw</a></li><li><a href="#pfs-14-4">14.4 Doom.Respawn</a></li></ul></details></li>
 <li data-num="15"><details class="nav-chapter"><summary>Temporary variable [$]</summary><ul><li><a href="#pfs-15">Temporary variable [$]</a></li></ul></details></li>
-<li data-num="16"><details class="nav-chapter"><summary>GUI (GLibFS)</summary><ul><li><a href="#pfs-16">GUI (GLibFS)</a></li><li><a href="#pfs-16-1">16.1 Creating windows and widgets</a></li><li><a href="#pfs-16-2">16.2 Widget properties</a></li><li><a href="#pfs-16-3">16.3 Positioning</a></li><li><a href="#pfs-16-4">16.4 modifying widgets</a></li><li><a href="#pfs-16-5">16.5 Events and callbacks</a></li><li><a href="#pfs-16-6">16.6 Reading properties</a></li></ul></details></li>
+<li data-num="16"><details class="nav-chapter"><summary>GUI (GLibFS)</summary><ul><li><a href="#pfs-16">GUI (GLibFS)</a></li><li><a href="#pfs-16-1">16.1 Creating windows and widgets</a></li><li><a href="#pfs-16-2">16.2 Widget properties</a></li><li><a href="#pfs-16-3">16.3 Positioning</a></li><li><a href="#pfs-16-4">16.4 Modifying widgets</a></li><li><a href="#pfs-16-5">16.5 Events and callbacks</a></li><li><a href="#pfs-16-6">16.6 Reading properties</a></li><li><a href="#pfs-16-7">16.7 Grid layout</a></li></ul></details></li>
 <li data-num="17"><details class="nav-chapter"><summary>Terminal input queries</summary><ul><li><a href="#pfs-17">Terminal input queries</a></li><li><a href="#pfs-17-1">17.1 Keyboard queries</a></li><li><a href="#pfs-17-2">17.2 Mouse queries</a></li><li><a href="#pfs-17-3">17.3 Key names</a></li></ul></details></li>
 <li data-num="18"><details class="nav-chapter"><summary>Wait and Exit</summary><ul><li><a href="#pfs-18">Wait and Exit</a></li></ul></details></li>
 <li data-num="19"><details class="nav-chapter"><summary>CLI compiler</summary><ul><li><a href="#pfs-19">CLI compiler</a></li><li><a href="#pfs-19-1">19.1 Commands</a></li><li><a href="#pfs-19-2">19.2 Bytecode</a></li><li><a href="#pfs-19-3">19.3 Build targets</a></li><li><a href="#pfs-19-4">19.4 Diagnostics</a></li></ul></details></li>
@@ -134,10 +134,10 @@
 <dl class="metadata">
 <div><dt>Document version</dt><dd>1.1.1</dd></div>
 <div><dt>Compiler version</dt><dd>1.1.1</dd></div>
-<div><dt>Bytecode format</dt><dd>PFSBC v17</dd></div>
+<div><dt>Bytecode format</dt><dd>PFSBC v14</dd></div>
 </dl>
 <h3>Implementation scope</h3>
-<p><strong>CLI Supported</strong> means implemented by the PFS 1.0.0 CLI compiler/runtime. <strong>Language Reference</strong> describes syntax from the original Notys/application example and may not be implemented by the CLI. <strong>Not Implemented In CLI</strong> means the parser/runtime rejects the construct or the required external runtime is unavailable.</p>
+<p><strong>CLI Supported</strong> means implemented by the PFS 1.1.1 CLI compiler/runtime. <strong>Language Reference</strong> describes syntax from the original Notys/application example and may not be implemented by the CLI. <strong>Not Implemented In CLI</strong> means the parser/runtime rejects the construct or the required external runtime is unavailable.</p>
 <p>A feature appearing in the language reference does not automatically mean that the current CLI compiler can execute it.</p>
 <h3>Currently supported by the CLI</h3>
 <ul>
@@ -149,7 +149,7 @@
 <li>Chained string-processing operations including trim, before, after, trim_else, append, remove, replace, lower, caps, count and find</li>
 <li>Array operations: prepend and take</li>
 <li>Random library: random.between and random.whole_alphabet</li>
-<li>Native GUI toolkit (GLibFS) with windows, buttons, text inputs, labels, rectangles, circles and rectangle lists</li>
+<li>Native GUI toolkit (GLibFS) with windows, buttons, text inputs, labels, rectangles, circles, rectangle lists and grid layouts</li>
 <li>Terminal keyboard and mouse input queries</li>
 <li>Wait and Exit statements</li>
 <li>PFS version imports, basic Doom lifecycle operations, indexed access, string count/find operations</li>
@@ -160,7 +160,7 @@
 <section aria-labelledby="pfs-heading" class="document-group">
 <h2 id="pfs-heading">PFS language reference</h2>
 
-<details class="chapter" id="pfs-0"><summary><span class="chapter-number">0</span><span class="chapter-title">PFS at a glance</span></summary><div class="chapter-content"><p>PFS is a general-purpose language with a syntax influenced by English-like declarations and operations.</p><p>The current CLI implementation supports:</p><ul><li>variables, inferred values and declared types;</li><li>empty typed declarations;</li><li>console input and output;</li><li>arithmetic, comparisons and logical operators;</li><li>if / else if / else;</li><li>functions and named arguments;</li><li>counted Row loops and int loops;</li><li>multi-variable assignment;</li><li>chained string-processing operations;</li><li>array operations (prepend, take);</li><li>random library (between, whole_alphabet);</li><li>native GUI toolkit (GLibFS);</li><li>terminal input queries (keyboard, mouse);</li><li>Wait and Exit statements;</li><li>PFS version imports;</li><li>basic Doom variable-lifecycle operations;</li><li>compilation to PFS VM bytecode and native executables.</li></ul></div></details>
+<details class="chapter" id="pfs-0"><summary><span class="chapter-number">0</span><span class="chapter-title">PFS at a glance</span></summary><div class="chapter-content"><p>PFS is a general-purpose language with a syntax influenced by English-like declarations and operations.</p><p>The current CLI implementation supports:</p><ul><li>variables, inferred values and declared types;</li><li>empty typed declarations;</li><li>console input and output;</li><li>arithmetic, comparisons and logical operators;</li><li>if / else if / else;</li><li>functions and named arguments;</li><li>counted Row loops and int loops;</li><li>multi-variable assignment;</li><li>chained string-processing operations;</li><li>array operations (prepend, take);</li><li>random library (between, whole_alphabet);</li><li>native GUI toolkit (GLibFS) with grid layouts;</li><li>terminal input queries (keyboard, mouse);</li><li>Wait and Exit statements;</li><li>PFS version imports;</li><li>basic Doom variable-lifecycle operations;</li><li>compilation to PFS VM bytecode and native executables.</li></ul></div></details>
 
 <details class="chapter" id="pfs-1"><summary><span class="chapter-number">1</span><span class="chapter-title">Comments, separators and empty operations</span></summary><div class="chapter-content"><div class="statuses"><span class="status status-yes">CLI Supported</span></div><h4>Single-Line Comment</h4><pre><code>// This is a comment.</code></pre><h4>Multi-Line Comment</h4><pre><code>/* This is a multi-line comment. */</code></pre><h4>Statement Separator</h4><p>A newline separates statements. A semicolon can also separate statements on the same line.</p><h4>Empty Operation</h4><pre><code>...</code></pre><p>Similar to "pass" in python. The ellipsis is parsed as a no-operation statement. It can be used as an intentionally empty block body.</p><h4>Example</h4><pre><code>if enabled {
     Log.Out "Enabled"
@@ -174,7 +174,7 @@ import Doom</code></pre><p>The Doom import enables the parser/compiler to accept
 
 <details class="topic" id="pfs-2-2"><summary><span class="topic-number">2.2</span><span>PFS version import</span></summary><div class="topic-content"><div class="statuses"><span class="status status-yes">CLI Supported</span></div><h4>Syntax</h4><pre><code>import PFS::{Version}</code></pre><h4>Example</h4><pre><code>import PFS::{Version}
 let pfsver = pfs.version
-Log.Out pfsver</code></pre><p>OUTPUT WITH THIS DOCUMENT'S COMPILER VERSION:</p><pre><code>1.0.0</code></pre><h4>Notes</h4><ul><li>Version is the only PFS item currently exported by the CLI.</li><li>The imported name is case-insensitive, so VERSION is also accepted by the current parser.</li><li>Accessing pfs.version without importing Version produces an error with a help suggestion.</li><li>pfs.version reports the PFS compiler/runtime version.</li></ul></div></details>
+Log.Out pfsver</code></pre><p>OUTPUT WITH THIS DOCUMENT'S COMPILER VERSION:</p><pre><code>1.1.1</code></pre><h4>Notes</h4><ul><li>Version is the only PFS item currently exported by the CLI.</li><li>The imported name is case-insensitive, so VERSION is also accepted by the current parser.</li><li>Accessing pfs.version without importing Version produces an error with a help suggestion.</li><li>pfs.version reports the PFS compiler/runtime version.</li></ul></div></details>
 
 <details class="topic" id="pfs-2-3"><summary><span class="topic-number">2.3</span><span>Random library import</span></summary><div class="topic-content"><div class="statuses"><span class="status status-yes">CLI Supported</span></div><h4>Syntax</h4><pre><code>import random
 import random::Int
@@ -449,7 +449,7 @@ import Doom</code></pre><h4>Disable It</h4><pre><code>#MANUAL_MEMORY_MANAGEMENT 
     Log.Out [$]
 }</code></pre></div></details>
 
-<details class="chapter" id="pfs-16"><summary><span class="chapter-number">16</span><span class="chapter-title">GUI (GLibFS)</span></summary><div class="chapter-content"><div class="statuses"><span class="status status-yes">CLI Supported</span></div><p>The GLibFS toolkit provides a native GUI built on eframe/egui. It supports windows, buttons, text inputs, labels, rectangles, circles and rectangle lists.</p>
+<details class="chapter" id="pfs-16"><summary><span class="chapter-number">16</span><span class="chapter-title">GUI (GLibFS)</span></summary><div class="chapter-content"><div class="statuses"><span class="status status-yes">CLI Supported</span></div><p>The GLibFS toolkit provides a native GUI built on eframe/egui. It supports windows, buttons, text inputs, labels, rectangles, circles, rectangle lists and grid layouts.</p>
 <details class="topic" id="pfs-16-1"><summary><span class="topic-number">16.1</span><span>Creating windows and widgets</span></summary><div class="topic-content"><h4>Main window</h4><pre><code>import glibfs::Window
 Create glibfs.mainwindow as Variable win {
     res: 640, 480;
@@ -506,6 +506,13 @@ Create glibfs.circle as Variable dot {
     color: {
         fill: rgb 255, 0, 0;
     };
+}
+
+Create glibfs.rectlist as Variable tail {
+    parent: win;
+    size: wh 20, 20;
+    points: points;
+    color: { fill: hex "#FFFFFF"; };
 }</code></pre><h4>Initializing the GUI</h4><pre><code>Create glibfs.init { win }</code></pre><p>Or to show all objects under a parent:</p><pre><code>Create glibfs.init { win::* }</code></pre></div></details>
 
 <details class="topic" id="pfs-16-2"><summary><span class="topic-number">16.2</span><span>Widget properties</span></summary><div class="topic-content"><h4>Common properties</h4><div class="table-wrap"><table><thead><tr><th>Property</th><th>Description</th></tr></thead><tbody><tr><td>parent</td><td>Parent window (required for widgets)</td></tr><tr><td>pos</td><td>Position (x, y) or special positioning</td></tr><tr><td>size</td><td>Size as wh width, height</td></tr><tr><td>radius</td><td>Circle radius (for circles)</td></tr><tr><td>text</td><td>Display text (use s: prefix for literal, otherwise variable name)</td></tr><tr><td>placeholder</td><td>Placeholder text for text inputs</td></tr><tr><td>type</td><td>Button type: buzzer or toggle</td></tr><tr><td>onclick</td><td>Callback: Call functionName (args)</td></tr><tr><td>store</td><td>Text input store: String variableName</td></tr><tr><td>points</td><td>Rectlist points variable</td></tr></tbody></table></div><h4>Color and style</h4><pre><code>color: {
@@ -586,6 +593,27 @@ let is_on = toggle.on                // toggle button state
 let title = win.title                // window title
 let fill = mywidget.color.fill       // fill color as #RRGGBB string
 let border_enabled = mywidget.border.enabled</code></pre><p>Window properties: open, res, res.x, res.y, resizable, title, fill.</p><p>Widget properties: pos, pos.x, pos.y, size, size.x, size.y, text, placeholder, type, onclick, store, points, radius, parent, color.fill, border.enabled, border.width, border.color, font.family, font.size, font.color, font.format.bold, font.format.italic, font.format.underline, font.format.strikethrough.</p></div></details>
+
+<details class="topic" id="pfs-16-7"><summary><span class="topic-number">16.7</span><span>Grid layout</span></summary><div class="topic-content"><p>The <code>glibfs.grid</code> widget draws a filled, bordered grid over a whole area with configurable cells.</p><h4>Creation</h4><pre><code>Create glibfs.grid as Variable board {
+    parent: win;
+    pos: 0, 0;
+    size: {
+        whole: wh 640, 480;
+        grid: wh 10, 10;
+        case: wh 64, 48;
+        case-number: 100;
+    };
+    color: {
+        fill: hex "#FF0000";
+        border: {
+            enabled: true;
+            color: hex "#000000";
+        };
+    };
+}</code></pre><h4>Grid fields</h4><div class="table-wrap"><table><thead><tr><th>Field</th><th>Description</th></tr></thead><tbody><tr><td>size.whole</td><td>Total grid area (wh width, height)</td></tr><tr><td>size.grid</td><td>Preferred columns and rows</td></tr><tr><td>size.case</td><td>Nominal cell size (wh width, height)</td></tr><tr><td>size.case-number</td><td>Exact number of cells (defaults to columns × rows)</td></tr><tr><td>text.enabled</td><td>Enable text input in each cell</td></tr><tr><td>text.font</td><td>Font family for cell text</td></tr><tr><td>text.color</td><td>Text color for cells</td></tr><tr><td>text.size</td><td>Font size for cell text</td></tr><tr><td>text.type</td><td>Input type: Int, Float, or Str</td></tr><tr><td>text.max-length</td><td>Maximum characters per cell</td></tr></tbody></table></div><p>Cells stretch to fill the whole area. A partial last row expands to the full width. When <code>case-number</code> is omitted, it defaults to columns × rows.</p><h4>Reading grid properties</h4><pre><code>let whole = board.size.whole      // [width, height]
+let grid_size = board.size.grid   // [columns, rows]
+let case_size = board.size.case   // [cell_width, cell_height]
+let cases = board.size.case-number // number of cells</code></pre></div></details>
 </div></details>
 
 <details class="chapter" id="pfs-17"><summary><span class="chapter-number">17</span><span class="chapter-title">Terminal input queries</span></summary><div class="chapter-content"><div class="statuses"><span class="status status-yes">CLI Supported</span></div><p>Query keyboard and mouse state from the terminal. Requires an interactive terminal.</p>
@@ -635,7 +663,7 @@ cargo run -- compile program.pfs
 cargo run -- build program.pfs -o output
 cargo run -- run program.pfbc</code></pre></div></details>
 
-<details class="topic" id="pfs-19-2"><summary><span class="topic-number">19.2</span><span>Bytecode</span></summary><div class="topic-content"><p>The .pfbc output is PFS VM bytecode, not machine code and not a standalone native executable.</p><p>The 1.0.0 compiler writes PFSBC v14 bytecode. The decoder also accepts older PFSBC v6 through v13 files when they use instructions supported by the current runtime. Bytecode using unsupported instructions cannot be run and should be recompiled with a compatible compiler.</p></div></details>
+<details class="topic" id="pfs-19-2"><summary><span class="topic-number">19.2</span><span>Bytecode</span></summary><div class="topic-content"><p>The .pfbc output is PFS VM bytecode, not machine code and not a standalone native executable.</p><p>The 1.1.1 compiler writes PFSBC v14 bytecode. The decoder also accepts older PFSBC v6 through v13 files when they use instructions supported by the current runtime. Bytecode using unsupported instructions cannot be run and should be recompiled with a compatible compiler.</p></div></details>
 
 <details class="topic" id="pfs-19-3"><summary><span class="topic-number">19.3</span><span>Build targets</span></summary><div class="topic-content"><p>The build command supports multiple output targets:</p><div class="table-wrap"><table><thead><tr><th>Flag</th><th>Target</th></tr></thead><tbody><tr><td>-o, --output</td><td>Host OS and architecture (default)</td></tr><tr><td>-ob</td><td>Raw PFS VM bytecode (.pfbc)</td></tr><tr><td>-ol</td><td>Linux x86_64 ELF executable</td></tr><tr><td>-ow</td><td>Windows x86_64 executable (.exe)</td></tr><tr><td>-odi</td><td>macOS Intel executable (x86_64)</td></tr><tr><td>-oda</td><td>macOS Apple Silicon executable (arm64)</td></tr><tr><td>-od</td><td>macOS Universal binary (requires lipo)</td></tr></tbody></table></div><p>Cross-target builds require runtime stubs in <code>&lt;exe_dir&gt;/runtimes/</code> (or in the <code>PFS_RUNTIMES_DIR</code> directory): pfs-linux-x86_64, pfs-windows-x86_64.exe, pfs-darwin-x86_64, and pfs-darwin-arm64. A matching host build falls back to the current PFS executable when its stub is absent.</p><h4>Examples</h4><pre><code>pfs build hello.pfs -o hello           # host executable
 pfs build hello.pfs -ob hello.pfbc     # raw bytecode
@@ -782,7 +810,7 @@ let player = !Doom.Respawn Player()</code></pre></div></details>
 </main>
 </div>
 <footer>
-<p>Reference content is based on the PFS 1.0.0 language and CLI implementation. Chapter text is structured with HTML headings, paragraphs, lists, tables and code examples.</p>
+<p>Reference content is based on the PFS 1.1.1 language and CLI implementation. Chapter text is structured with HTML headings, paragraphs, lists, tables and code examples.</p>
 </footer>
 <script>
     // Open the relevant chapter and subsection when using the contents menu.
