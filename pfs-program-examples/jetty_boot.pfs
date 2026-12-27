@@ -1,0 +1,627 @@
+// ============================================================
+//  JETTY BOOT  -  a retro Flappy Bird in PFS 1.0.1
+//  Run it from a terminal:  pfs run jetty_boot.pfs
+//  Click the game window, then:
+//  SPACE / UP / W / Z = flap        Q / ESC = quit
+// ============================================================
+
+import glibfs::Window
+import inputs::Keyboard
+import random
+
+// ---------- TUNING (play with these!) ----------
+let gravity = 0.42         // pull per frame
+let flap_power = -7.2      // upward kick of one flap
+let max_fall = 10          // terminal velocity
+let scroll_speed = 3.4     // how fast the structures come
+let gap = 170              // height of the opening
+let spacing = 300          // distance between two structures
+let max_step = 150         // max height change between two openings
+let top_min = 80
+let top_max = 310          // 560 (ground) - gap - 80
+let ground_y = 560
+let bird_home_x = 220
+
+// ---------- ANIMATION TABLES ----------
+// wing angle for each frame after a flap
+let wing_strokes = [0.9, 0.9, 0.7, 0.3, -0.2, -0.6, -0.7, -0.5, -0.3, 0]
+let live_eye = [[2, -1.5], [1, -0.5], [2, -0.5], [1, 0.5], [2, 0.5]]
+let dead_eye = [[0.8, -1.8], [2.8, -1.8], [1.8, -0.8], [0.8, 0.2], [2.8, 0.2]]
+let star_map = [[12, 40], [57, 310], [83, 130], [121, 480], [149, 64], [176, 236], [203, 402], [231, 100], [262, 340], [288, 28], [309, 188], [334, 506], [361, 264], [388, 152]]
+let star_count = 14
+let no_puffs = [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 0, 0, 0, 0]]
+
+// ---------- PIXEL ART: lettering ----------
+let digit_0 = [[0, 0], [1, 0], [2, 0], [0, 1], [2, 1], [0, 2], [2, 2], [0, 3], [2, 3], [0, 4], [1, 4], [2, 4], [2, 4]]
+let digit_1 = [[1, 0], [0, 1], [1, 1], [1, 2], [1, 3], [0, 4], [1, 4], [2, 4], [2, 4], [2, 4], [2, 4], [2, 4], [2, 4]]
+let digit_2 = [[0, 0], [1, 0], [2, 0], [2, 1], [0, 2], [1, 2], [2, 2], [0, 3], [0, 4], [1, 4], [2, 4], [2, 4], [2, 4]]
+let digit_3 = [[0, 0], [1, 0], [2, 0], [2, 1], [0, 2], [1, 2], [2, 2], [2, 3], [0, 4], [1, 4], [2, 4], [2, 4], [2, 4]]
+let digit_4 = [[0, 0], [2, 0], [0, 1], [2, 1], [0, 2], [1, 2], [2, 2], [2, 3], [2, 4], [2, 4], [2, 4], [2, 4], [2, 4]]
+let digit_5 = [[0, 0], [1, 0], [2, 0], [0, 1], [0, 2], [1, 2], [2, 2], [2, 3], [0, 4], [1, 4], [2, 4], [2, 4], [2, 4]]
+let digit_6 = [[0, 0], [1, 0], [2, 0], [0, 1], [0, 2], [1, 2], [2, 2], [0, 3], [2, 3], [0, 4], [1, 4], [2, 4], [2, 4]]
+let digit_7 = [[0, 0], [1, 0], [2, 0], [2, 1], [2, 2], [2, 3], [2, 4], [2, 4], [2, 4], [2, 4], [2, 4], [2, 4], [2, 4]]
+let digit_8 = [[0, 0], [1, 0], [2, 0], [0, 1], [2, 1], [0, 2], [1, 2], [2, 2], [0, 3], [2, 3], [0, 4], [1, 4], [2, 4]]
+let digit_9 = [[0, 0], [1, 0], [2, 0], [0, 1], [2, 1], [0, 2], [1, 2], [2, 2], [2, 3], [0, 4], [1, 4], [2, 4], [2, 4]]
+// "JETTY BOOT"
+let text_title = [[153, 115], [162, 115], [171, 115], [162, 124], [162, 133], [162, 142], [162, 151], [135, 160], [162, 160], [144, 169], [153, 169], [189, 115], [198, 115], [207, 115], [216, 115], [225, 115], [189, 124], [189, 133], [189, 142], [198, 142], [207, 142], [216, 142], [189, 151], [189, 160], [189, 169], [198, 169], [207, 169], [216, 169], [225, 169], [243, 115], [252, 115], [261, 115], [270, 115], [279, 115], [261, 124], [261, 133], [261, 142], [261, 151], [261, 160], [261, 169], [297, 115], [306, 115], [315, 115], [324, 115], [333, 115], [315, 124], [315, 133], [315, 142], [315, 151], [315, 160], [315, 169], [351, 115], [387, 115], [351, 124], [387, 124], [360, 133], [378, 133], [369, 142], [369, 151], [369, 160], [369, 169], [459, 115], [468, 115], [477, 115], [486, 115], [459, 124], [495, 124], [459, 133], [495, 133], [459, 142], [468, 142], [477, 142], [486, 142], [459, 151], [495, 151], [459, 160], [495, 160], [459, 169], [468, 169], [477, 169], [486, 169], [522, 115], [531, 115], [540, 115], [513, 124], [549, 124], [513, 133], [549, 133], [513, 142], [549, 142], [513, 151], [549, 151], [513, 160], [549, 160], [522, 169], [531, 169], [540, 169], [576, 115], [585, 115], [594, 115], [567, 124], [603, 124], [567, 133], [603, 133], [567, 142], [603, 142], [567, 151], [603, 151], [567, 160], [603, 160], [576, 169], [585, 169], [594, 169], [621, 115], [630, 115], [639, 115], [648, 115], [657, 115], [639, 124], [639, 133], [639, 142], [639, 151], [639, 160], [639, 169]]
+// "GET READY"
+let text_ready = [[171, 115], [180, 115], [189, 115], [162, 124], [198, 124], [162, 133], [162, 142], [180, 142], [189, 142], [198, 142], [162, 151], [198, 151], [162, 160], [198, 160], [171, 169], [180, 169], [189, 169], [216, 115], [225, 115], [234, 115], [243, 115], [252, 115], [216, 124], [216, 133], [216, 142], [225, 142], [234, 142], [243, 142], [216, 151], [216, 160], [216, 169], [225, 169], [234, 169], [243, 169], [252, 169], [270, 115], [279, 115], [288, 115], [297, 115], [306, 115], [288, 124], [288, 133], [288, 142], [288, 151], [288, 160], [288, 169], [378, 115], [387, 115], [396, 115], [405, 115], [378, 124], [414, 124], [378, 133], [414, 133], [378, 142], [387, 142], [396, 142], [405, 142], [378, 151], [396, 151], [378, 160], [405, 160], [378, 169], [414, 169], [432, 115], [441, 115], [450, 115], [459, 115], [468, 115], [432, 124], [432, 133], [432, 142], [441, 142], [450, 142], [459, 142], [432, 151], [432, 160], [432, 169], [441, 169], [450, 169], [459, 169], [468, 169], [495, 115], [504, 115], [513, 115], [486, 124], [522, 124], [486, 133], [522, 133], [486, 142], [495, 142], [504, 142], [513, 142], [522, 142], [486, 151], [522, 151], [486, 160], [522, 160], [486, 169], [522, 169], [540, 115], [549, 115], [558, 115], [567, 115], [540, 124], [576, 124], [540, 133], [576, 133], [540, 142], [576, 142], [540, 151], [576, 151], [540, 160], [576, 160], [540, 169], [549, 169], [558, 169], [567, 169], [594, 115], [630, 115], [594, 124], [630, 124], [603, 133], [621, 133], [612, 142], [612, 151], [612, 160], [612, 169]]
+// "GAME OVER"
+let text_over = [[171, 115], [180, 115], [189, 115], [162, 124], [198, 124], [162, 133], [162, 142], [180, 142], [189, 142], [198, 142], [162, 151], [198, 151], [162, 160], [198, 160], [171, 169], [180, 169], [189, 169], [225, 115], [234, 115], [243, 115], [216, 124], [252, 124], [216, 133], [252, 133], [216, 142], [225, 142], [234, 142], [243, 142], [252, 142], [216, 151], [252, 151], [216, 160], [252, 160], [216, 169], [252, 169], [270, 115], [306, 115], [270, 124], [279, 124], [297, 124], [306, 124], [270, 133], [288, 133], [306, 133], [270, 142], [288, 142], [306, 142], [270, 151], [306, 151], [270, 160], [306, 160], [270, 169], [306, 169], [324, 115], [333, 115], [342, 115], [351, 115], [360, 115], [324, 124], [324, 133], [324, 142], [333, 142], [342, 142], [351, 142], [324, 151], [324, 160], [324, 169], [333, 169], [342, 169], [351, 169], [360, 169], [441, 115], [450, 115], [459, 115], [432, 124], [468, 124], [432, 133], [468, 133], [432, 142], [468, 142], [432, 151], [468, 151], [432, 160], [468, 160], [441, 169], [450, 169], [459, 169], [486, 115], [522, 115], [486, 124], [522, 124], [486, 133], [522, 133], [486, 142], [522, 142], [486, 151], [522, 151], [495, 160], [513, 160], [504, 169], [540, 115], [549, 115], [558, 115], [567, 115], [576, 115], [540, 124], [540, 133], [540, 142], [549, 142], [558, 142], [567, 142], [540, 151], [540, 160], [540, 169], [549, 169], [558, 169], [567, 169], [576, 169], [594, 115], [603, 115], [612, 115], [621, 115], [594, 124], [630, 124], [594, 133], [630, 133], [594, 142], [603, 142], [612, 142], [621, 142], [594, 151], [612, 151], [594, 160], [621, 160], [594, 169], [630, 169]]
+// "SPACE TO FLAP"
+let hint_flap = [[247, 440], [253, 440], [259, 440], [247, 446], [247, 452], [253, 452], [259, 452], [259, 458], [247, 464], [253, 464], [259, 464], [271, 440], [277, 440], [283, 440], [271, 446], [283, 446], [271, 452], [277, 452], [283, 452], [271, 458], [271, 464], [301, 440], [295, 446], [307, 446], [295, 452], [301, 452], [307, 452], [295, 458], [307, 458], [295, 464], [307, 464], [319, 440], [325, 440], [331, 440], [319, 446], [319, 452], [319, 458], [319, 464], [325, 464], [331, 464], [343, 440], [349, 440], [355, 440], [343, 446], [343, 452], [349, 452], [343, 458], [343, 464], [349, 464], [355, 464], [391, 440], [397, 440], [403, 440], [397, 446], [397, 452], [397, 458], [397, 464], [415, 440], [421, 440], [427, 440], [415, 446], [427, 446], [415, 452], [427, 452], [415, 458], [427, 458], [415, 464], [421, 464], [427, 464], [463, 440], [469, 440], [475, 440], [463, 446], [463, 452], [469, 452], [463, 458], [463, 464], [487, 440], [487, 446], [487, 452], [487, 458], [487, 464], [493, 464], [499, 464], [517, 440], [511, 446], [523, 446], [511, 452], [517, 452], [523, 452], [511, 458], [523, 458], [511, 464], [523, 464], [535, 440], [541, 440], [547, 440], [535, 446], [547, 446], [535, 452], [541, 452], [547, 452], [535, 458], [535, 464]]
+// "SPACE TO RETRY"
+let hint_retry = [[235, 440], [241, 440], [247, 440], [235, 446], [235, 452], [241, 452], [247, 452], [247, 458], [235, 464], [241, 464], [247, 464], [259, 440], [265, 440], [271, 440], [259, 446], [271, 446], [259, 452], [265, 452], [271, 452], [259, 458], [259, 464], [289, 440], [283, 446], [295, 446], [283, 452], [289, 452], [295, 452], [283, 458], [295, 458], [283, 464], [295, 464], [307, 440], [313, 440], [319, 440], [307, 446], [307, 452], [307, 458], [307, 464], [313, 464], [319, 464], [331, 440], [337, 440], [343, 440], [331, 446], [331, 452], [337, 452], [331, 458], [331, 464], [337, 464], [343, 464], [379, 440], [385, 440], [391, 440], [385, 446], [385, 452], [385, 458], [385, 464], [403, 440], [409, 440], [415, 440], [403, 446], [415, 446], [403, 452], [415, 452], [403, 458], [415, 458], [403, 464], [409, 464], [415, 464], [451, 440], [457, 440], [451, 446], [463, 446], [451, 452], [457, 452], [451, 458], [463, 458], [451, 464], [463, 464], [475, 440], [481, 440], [487, 440], [475, 446], [475, 452], [481, 452], [475, 458], [475, 464], [481, 464], [487, 464], [499, 440], [505, 440], [511, 440], [505, 446], [505, 452], [505, 458], [505, 464], [523, 440], [529, 440], [523, 446], [535, 446], [523, 452], [529, 452], [523, 458], [535, 458], [523, 464], [535, 464], [547, 440], [559, 440], [547, 446], [559, 446], [553, 452], [553, 458], [553, 464]]
+let lives_1 = [[22, 18], [26, 18], [30, 18], [18, 22], [22, 22], [26, 22], [34, 22], [18, 26], [22, 26], [26, 26], [30, 26], [34, 26], [22, 30], [26, 30], [30, 30]]
+let lives_2 = [[22, 18], [26, 18], [30, 18], [18, 22], [22, 22], [26, 22], [34, 22], [18, 26], [22, 26], [26, 26], [30, 26], [34, 26], [22, 30], [26, 30], [30, 30], [52, 18], [56, 18], [60, 18], [48, 22], [52, 22], [56, 22], [64, 22], [48, 26], [52, 26], [56, 26], [60, 26], [64, 26], [52, 30], [56, 30], [60, 30]]
+let lives_3 = [[22, 18], [26, 18], [30, 18], [18, 22], [22, 22], [26, 22], [34, 22], [18, 26], [22, 26], [26, 26], [30, 26], [34, 26], [22, 30], [26, 30], [30, 30], [52, 18], [56, 18], [60, 18], [48, 22], [52, 22], [56, 22], [64, 22], [48, 26], [52, 26], [56, 26], [60, 26], [64, 26], [52, 30], [56, 30], [60, 30], [82, 18], [86, 18], [90, 18], [78, 22], [82, 22], [86, 22], [94, 22], [78, 26], [82, 26], [86, 26], [90, 26], [94, 26], [82, 30], [86, 30], [90, 30]]
+
+// ---------- GAME STATE ----------
+let !mut state = "ready"      // ready, play, hit, over
+let !mut score = 0
+let !mut lives = 3
+let !mut timer = 0
+let !mut tick = 0
+
+// creature physics
+let !mut bird_x = bird_home_x
+let !mut bird_y = 270
+let !mut vel = 0
+let !mut push_x = 0
+let !mut bounced = False
+
+// creature animation (all springs, to make it jiggle)
+let !mut stretch = 0          // >0 tall and thin, <0 squashed
+let !mut stretch_v = 0
+let !mut tilt = 0
+let !mut tuft = 0
+let !mut tuft_v = 0
+let !mut boot = 0
+let !mut boot_v = 0
+let !mut wing = 0
+let !mut wing_t = 99
+let !mut spin = 0
+let !mut shake = 0
+let !mut shake_x = 0
+let !mut blink = 0
+let !mut last_spin = 0
+
+// structures: [x, height of the top part, already counted]
+let !mut pipes = []
+let !mut last_top = 190
+
+// ---------- THINGS TO DRAW ----------
+let !mut star_pts = []
+let !mut dim_pts = []
+let !mut lit_pts = []
+let !mut cap_pts = []
+let !mut dash_pts = []
+let !mut puffs = no_puffs    // [x, y, vx, vy, life]
+let !mut puff_pts = []
+let !mut body_pts = []
+let !mut boot_pts = []
+let !mut rim_pts = []
+let !mut wing_pts = []
+let !mut eye_pts = []
+let !mut life_pts = []
+let !mut score_pts = []
+let !mut title_pts = []
+let !mut hint_pts = []
+let !mut hint_full = []
+
+// CRT scanlines: one thin black line every 4 pixels
+let !mut scan_pts = []
+let !mut line_y = 0
+while line_y < 600 {
+    scan_pts = scan_pts + [[0, line_y]]
+    line_y += 4
+}
+
+// ---------- WINDOW (drawn in this order, back to front) ----------
+Create glibfs.mainwindow as Variable win {
+    res: 800, 600;
+    resizable: false;
+    fill: hex "#000000";
+    title: "Jetty Boot";
+}
+Create glibfs.rectlist as Variable stars {
+    parent: win; size: wh 3, 3; points: star_pts;
+    color: { fill: hex "#0F5C08"; };
+}
+Create glibfs.rectlist as Variable pipe_dim {
+    parent: win; size: wh 8, 80; points: dim_pts;
+    color: { fill: hex "#127A0A"; };
+}
+Create glibfs.rectlist as Variable pipe_lit {
+    parent: win; size: wh 8, 80; points: lit_pts;
+    color: { fill: hex "#39FF14"; };
+}
+Create glibfs.rectlist as Variable pipe_caps {
+    parent: win; size: wh 8, 20; points: cap_pts;
+    color: { fill: hex "#39FF14"; };
+}
+Create glibfs.rect as Variable ground {
+    parent: win; size: wh 800, 4; pos: 0, 560;
+    color: { fill: hex "#39FF14"; };
+}
+Create glibfs.rectlist as Variable dashes {
+    parent: win; size: wh 18, 8; points: dash_pts;
+    color: { fill: hex "#1FA810"; };
+}
+Create glibfs.rectlist as Variable scanlines {
+    parent: win; size: wh 800, 1; points: scan_pts;
+    color: { fill: hex "#000000"; };
+}
+Create glibfs.rectlist as Variable exhaust {
+    parent: win; size: wh 5, 5; points: puff_pts;
+    color: { fill: hex "#39FF14"; };
+}
+Create glibfs.rectlist as Variable boots {
+    parent: win; size: wh 7, 7; points: boot_pts;
+    color: { fill: hex "#FFFFFF"; };
+}
+Create glibfs.rectlist as Variable body {
+    parent: win; size: wh 7, 7; points: body_pts;
+    color: { fill: hex "#FFFFFF"; };
+}
+Create glibfs.rectlist as Variable wing_rim {
+    parent: win; size: wh 7, 7; points: rim_pts;
+    color: { fill: hex "#000000"; };
+}
+Create glibfs.rectlist as Variable wing_shape {
+    parent: win; size: wh 7, 7; points: wing_pts;
+    color: { fill: hex "#FFFFFF"; };
+}
+Create glibfs.rectlist as Variable eye {
+    parent: win; size: wh 6, 6; points: eye_pts;
+    color: { fill: hex "#000000"; };
+}
+Create glibfs.rectlist as Variable life_icons {
+    parent: win; size: wh 4, 4; points: life_pts;
+    color: { fill: hex "#FFFFFF"; };
+}
+Create glibfs.rectlist as Variable score_digits {
+    parent: win; size: wh 8, 8; points: score_pts;
+    color: { fill: hex "#39FF14"; };
+}
+Create glibfs.rectlist as Variable title_text {
+    parent: win; size: wh 8, 8; points: title_pts;
+    color: { fill: hex "#39FF14"; };
+}
+Create glibfs.rectlist as Variable hint_text {
+    parent: win; size: wh 5, 5; points: hint_pts;
+    color: { fill: hex "#39FF14"; };
+}
+// ---------- SCORE AND LIVES ----------
+Create Function draw_score () {
+    let text = "" + score
+    let digits = text.len(cursor)
+    let start_x = 400 - (digits * 32 - 8) / 2
+    let !mut out = []
+    for Char in text.len(at) {
+        let !mut glyph = digit_0
+        if Char == "1" { glyph = digit_1 }
+        else if Char == "2" { glyph = digit_2 }
+        else if Char == "3" { glyph = digit_3 }
+        else if Char == "4" { glyph = digit_4 }
+        else if Char == "5" { glyph = digit_5 }
+        else if Char == "6" { glyph = digit_6 }
+        else if Char == "7" { glyph = digit_7 }
+        else if Char == "8" { glyph = digit_8 }
+        else if Char == "9" { glyph = digit_9 }
+        // own counter name: a callee's loop would overwrite the caller's
+        for !var !mut dot in int 13 {
+            out = out + [[start_x + at * 32 + glyph.[dot].[0] * 8, 30 + glyph.[dot].[1] * 8]]
+        }
+    }
+    score_pts = out
+}
+
+Create Function draw_lives () {
+    if lives == 3 { life_pts = lives_3 }
+    else if lives == 2 { life_pts = lives_2 }
+    else if lives == 1 { life_pts = lives_1 }
+    else { life_pts = [] }
+}
+
+// ---------- STRUCTURES ----------
+// Picks a random opening that can always be reached from the previous one.
+Create Function new_height () {
+    last_top += random.between(0 - max_step, max_step)
+    if last_top < top_min { last_top = top_min + random.between(0, 50) }
+    if last_top > top_max { last_top = top_max - random.between(0, 50) }
+}
+
+Create Function reset_pipes () {
+    pipes = []
+    last_top = 190
+    for !var !mut n in int 3 {
+        Call new_height ()
+        pipes = pipes + [[820 + n * spacing, last_top, False]]
+    }
+}
+
+// One horizontal band (80 px tall) of a structure.
+Create Function add_band (x, y) {
+    dim_new = dim_new + [[x + 8, y], [x + 24, y], [x + 32, y], [x + 40, y], [x + 48, y], [x + 56, y]]
+    lit_new = lit_new + [[x, y], [x + 16, y], [x + 64, y]]
+}
+
+// Any height from 80 px up: stack bands, the last one aligned to the end.
+Create Function add_column (x, from_y, to_y) {
+    let !mut band_y = from_y
+    while band_y + 80 < to_y {
+        Call add_band (x, band_y)
+        band_y += 80
+    }
+    Call add_band (x, to_y - 80)
+}
+
+Create Function add_cap (x, y) {
+    cap_new = cap_new + [[x - 8, y], [x, y], [x + 8, y], [x + 16, y], [x + 24, y], [x + 32, y], [x + 40, y], [x + 48, y], [x + 56, y], [x + 64, y], [x + 72, y]]
+}
+
+let !mut dim_new = []
+let !mut lit_new = []
+let !mut cap_new = []
+
+Create Function draw_pipes () {
+    dim_new = []
+    lit_new = []
+    cap_new = []
+    for !var !mut n in int 3 {
+        let x = pipes.[n].[0] + shake_x
+        let top = pipes.[n].[1]
+        if x < 800 && x > -80 {
+            Call add_column (x, 0, top)
+            Call add_column (x, top + gap, ground_y)
+            Call add_cap (x, top - 20)
+            Call add_cap (x, top + gap)
+        }
+    }
+    dim_pts = dim_new
+    lit_pts = lit_new
+    cap_pts = cap_new
+}
+
+// Scrolls the structures and counts the ones you passed.
+Create Function move_pipes () {
+    let !mut moved = []
+    for !var !mut n in int 3 {
+        let !mut x = pipes.[n].[0] - scroll_speed
+        let !mut top = pipes.[n].[1]
+        let !mut counted = pipes.[n].[2]
+        if !counted && x + 72 < bird_x - 17 {
+            counted = True
+            score += 1
+            stretch_v += 0.12       // happy little wobble
+            Call draw_score ()
+        }
+        if x < -80 {
+            x += 3 * spacing
+            Call new_height ()
+            top = last_top
+            counted = False
+        }
+        moved = moved + [[x, top, counted]]
+    }
+    pipes = moved
+}
+
+// Hitbox is a bit smaller than the drawing, so near misses feel fair.
+let !mut crashed = False
+Create Function check_crash () {
+    crashed = bird_y + 16 >= ground_y
+    for !var !mut n in int 3 {
+        let x = pipes.[n].[0]
+        let top = pipes.[n].[1]
+        let bottom = top + gap
+        if bird_x + 17 > x && bird_x - 17 < x + 72 {
+            if bird_y - 16 < top || bird_y + 16 > bottom { crashed = True }
+        }
+        if bird_x + 17 > x - 8 && bird_x - 17 < x + 80 {
+            if bird_y - 16 < top && bird_y + 16 > top - 20 { crashed = True }
+            if bird_y + 16 > bottom && bird_y - 16 < bottom + 20 { crashed = True }
+        }
+    }
+}
+
+// ---------- THE CREATURE ----------
+Create Function draw_bird () {
+    // squash/stretch, tilt and quarter-turn spin, folded into 4 numbers
+    let wide = 5 * (1 - stretch * 0.8)
+    let tall = 5 * (1 + stretch)
+    let !mut ax = wide
+    let !mut bx = 0 - tall * tilt
+    let !mut ay = wide * tilt
+    let !mut by = tall
+    if spin == 1 || spin == 3 {
+        ax = 0 - tall * tilt
+        bx = 0 - wide
+        ay = tall
+        by = 0 - wide * tilt
+    }
+    if spin >= 2 { ax = -ax; bx = -bx; ay = -ay; by = -by }
+    let ox = bird_x + shake_x - 3.5
+    let oy = bird_y - 3.5
+
+    // body and beak
+    let !mut skin = [[ox + -1 * ax + -3.5 * bx, oy + -1 * ay + -3.5 * by], [ox + 0 * ax + -3.5 * bx, oy + 0 * ay + -3.5 * by], [ox + 1 * ax + -3.5 * bx, oy + 1 * ay + -3.5 * by], [ox + -2 * ax + -2.5 * bx, oy + -2 * ay + -2.5 * by], [ox + -1 * ax + -2.5 * bx, oy + -1 * ay + -2.5 * by], [ox + 0 * ax + -2.5 * bx, oy + 0 * ay + -2.5 * by], [ox + 1 * ax + -2.5 * bx, oy + 1 * ay + -2.5 * by], [ox + 2 * ax + -2.5 * bx, oy + 2 * ay + -2.5 * by], [ox + -3 * ax + -1.5 * bx, oy + -3 * ay + -1.5 * by]]
+    skin = skin + [[ox + -2 * ax + -1.5 * bx, oy + -2 * ay + -1.5 * by], [ox + -1 * ax + -1.5 * bx, oy + -1 * ay + -1.5 * by], [ox + 0 * ax + -1.5 * bx, oy + 0 * ay + -1.5 * by], [ox + 1 * ax + -1.5 * bx, oy + 1 * ay + -1.5 * by], [ox + 2 * ax + -1.5 * bx, oy + 2 * ay + -1.5 * by], [ox + 3 * ax + -1.5 * bx, oy + 3 * ay + -1.5 * by], [ox + -4 * ax + -0.5 * bx, oy + -4 * ay + -0.5 * by], [ox + -3 * ax + -0.5 * bx, oy + -3 * ay + -0.5 * by], [ox + -2 * ax + -0.5 * bx, oy + -2 * ay + -0.5 * by]]
+    skin = skin + [[ox + -1 * ax + -0.5 * bx, oy + -1 * ay + -0.5 * by], [ox + 0 * ax + -0.5 * bx, oy + 0 * ay + -0.5 * by], [ox + 1 * ax + -0.5 * bx, oy + 1 * ay + -0.5 * by], [ox + 2 * ax + -0.5 * bx, oy + 2 * ay + -0.5 * by], [ox + 3 * ax + -0.5 * bx, oy + 3 * ay + -0.5 * by], [ox + 4 * ax + -0.5 * bx, oy + 4 * ay + -0.5 * by], [ox + -4 * ax + 0.5 * bx, oy + -4 * ay + 0.5 * by], [ox + -3 * ax + 0.5 * bx, oy + -3 * ay + 0.5 * by], [ox + -2 * ax + 0.5 * bx, oy + -2 * ay + 0.5 * by]]
+    skin = skin + [[ox + -1 * ax + 0.5 * bx, oy + -1 * ay + 0.5 * by], [ox + 0 * ax + 0.5 * bx, oy + 0 * ay + 0.5 * by], [ox + 1 * ax + 0.5 * bx, oy + 1 * ay + 0.5 * by], [ox + 2 * ax + 0.5 * bx, oy + 2 * ay + 0.5 * by], [ox + 3 * ax + 0.5 * bx, oy + 3 * ay + 0.5 * by], [ox + 4 * ax + 0.5 * bx, oy + 4 * ay + 0.5 * by], [ox + -3 * ax + 1.5 * bx, oy + -3 * ay + 1.5 * by], [ox + -2 * ax + 1.5 * bx, oy + -2 * ay + 1.5 * by], [ox + -1 * ax + 1.5 * bx, oy + -1 * ay + 1.5 * by]]
+    skin = skin + [[ox + 0 * ax + 1.5 * bx, oy + 0 * ay + 1.5 * by], [ox + 1 * ax + 1.5 * bx, oy + 1 * ay + 1.5 * by], [ox + 2 * ax + 1.5 * bx, oy + 2 * ay + 1.5 * by], [ox + 3 * ax + 1.5 * bx, oy + 3 * ay + 1.5 * by], [ox + 4 * ax + 1.5 * bx, oy + 4 * ay + 1.5 * by], [ox + -3 * ax + 2.5 * bx, oy + -3 * ay + 2.5 * by], [ox + -2 * ax + 2.5 * bx, oy + -2 * ay + 2.5 * by], [ox + -1 * ax + 2.5 * bx, oy + -1 * ay + 2.5 * by], [ox + 0 * ax + 2.5 * bx, oy + 0 * ay + 2.5 * by]]
+    skin = skin + [[ox + 1 * ax + 2.5 * bx, oy + 1 * ay + 2.5 * by], [ox + 2 * ax + 2.5 * bx, oy + 2 * ay + 2.5 * by], [ox + 3 * ax + 2.5 * bx, oy + 3 * ay + 2.5 * by], [ox + -1 * ax + 3.5 * bx, oy + -1 * ay + 3.5 * by], [ox + 0 * ax + 3.5 * bx, oy + 0 * ay + 3.5 * by], [ox + 1 * ax + 3.5 * bx, oy + 1 * ay + 3.5 * by], [ox + 5 * ax + 0.5 * bx, oy + 5 * ay + 0.5 * by], [ox + 6 * ax + 0.5 * bx, oy + 6 * ay + 0.5 * by], [ox + 5 * ax + 1.5 * bx, oy + 5 * ay + 1.5 * by]]
+    // tuft: bends further towards the tip
+    skin = skin + [[ox + 0 * ax + -4.5 * bx + tuft * 3, oy + 0 * ay + -4.5 * by], [ox + 0.4 * ax + -5.4 * bx + tuft * 6, oy + 0.4 * ay + -5.4 * by], [ox + 1.2 * ax + -6 * bx + tuft * 9, oy + 1.2 * ay + -6 * by]]
+    body_pts = skin
+
+    // boots, dragging behind
+    let low = 4.5 + boot
+    let toe = 5.5 + boot
+    boot_pts = [[ox + -2 * ax + low * bx, oy + -2 * ay + low * by], [ox + -2 * ax + toe * bx, oy + -2 * ay + toe * by], [ox + -1 * ax + toe * bx, oy + -1 * ay + toe * by], [ox + 1.5 * ax + low * bx, oy + 1.5 * ay + low * by], [ox + 1.5 * ax + toe * bx, oy + 1.5 * ay + toe * by], [ox + 2.5 * ax + toe * bx, oy + 2.5 * ay + toe * by]]
+
+    // wing: swings around its root, far pixels move more
+    let swing_1 = 1 * wing * 0.8
+    let swing_2 = 2 * wing * 0.8
+    let swing_3 = 3 * wing * 0.8
+    let swing_4 = 4 * wing * 0.8
+    let swing_5 = 5 * wing * 0.8
+    // black outline (above and below), then the white wing on top
+    let !mut rim = [[ox + -6 * ax + (-0.3 + swing_5) * bx, oy + -6 * ay + (-0.3 + swing_5) * by], [ox + -5 * ax + (-0.3 + swing_4) * bx, oy + -5 * ay + (-0.3 + swing_4) * by], [ox + -4 * ax + (-0.3 + swing_3) * bx, oy + -4 * ay + (-0.3 + swing_3) * by], [ox + -3 * ax + (-0.3 + swing_2) * bx, oy + -3 * ay + (-0.3 + swing_2) * by], [ox + -2 * ax + (-0.3 + swing_1) * bx, oy + -2 * ay + (-0.3 + swing_1) * by], [ox + -5 * ax + (0.7 + swing_4) * bx, oy + -5 * ay + (0.7 + swing_4) * by], [ox + -4 * ax + (0.7 + swing_3) * bx, oy + -4 * ay + (0.7 + swing_3) * by], [ox + -3 * ax + (0.7 + swing_2) * bx, oy + -3 * ay + (0.7 + swing_2) * by], [ox + -6 * ax + (1.9 + swing_5) * bx, oy + -6 * ay + (1.9 + swing_5) * by]]
+    rim = rim + [[ox + -5 * ax + (1.9 + swing_4) * bx, oy + -5 * ay + (1.9 + swing_4) * by], [ox + -4 * ax + (1.9 + swing_3) * bx, oy + -4 * ay + (1.9 + swing_3) * by], [ox + -3 * ax + (1.9 + swing_2) * bx, oy + -3 * ay + (1.9 + swing_2) * by], [ox + -2 * ax + (1.9 + swing_1) * bx, oy + -2 * ay + (1.9 + swing_1) * by], [ox + -5 * ax + (2.9 + swing_4) * bx, oy + -5 * ay + (2.9 + swing_4) * by], [ox + -4 * ax + (2.9 + swing_3) * bx, oy + -4 * ay + (2.9 + swing_3) * by], [ox + -3 * ax + (2.9 + swing_2) * bx, oy + -3 * ay + (2.9 + swing_2) * by]]
+    rim_pts = rim
+    let !mut feathers = [[ox + -6 * ax + (0.8 + swing_5) * bx, oy + -6 * ay + (0.8 + swing_5) * by], [ox + -5 * ax + (0.8 + swing_4) * bx, oy + -5 * ay + (0.8 + swing_4) * by], [ox + -4 * ax + (0.8 + swing_3) * bx, oy + -4 * ay + (0.8 + swing_3) * by], [ox + -3 * ax + (0.8 + swing_2) * bx, oy + -3 * ay + (0.8 + swing_2) * by], [ox + -2 * ax + (0.8 + swing_1) * bx, oy + -2 * ay + (0.8 + swing_1) * by], [ox + -5 * ax + (1.8 + swing_4) * bx, oy + -5 * ay + (1.8 + swing_4) * by], [ox + -4 * ax + (1.8 + swing_3) * bx, oy + -4 * ay + (1.8 + swing_3) * by], [ox + -3 * ax + (1.8 + swing_2) * bx, oy + -3 * ay + (1.8 + swing_2) * by]]
+    wing_pts = feathers
+
+    if state == "hit" || state == "over" {
+        // X eyes
+        eye_pts = [[ox + 0.8 * ax + -1.8 * bx, oy + 0.8 * ay + -1.8 * by], [ox + 2.8 * ax + -1.8 * bx, oy + 2.8 * ay + -1.8 * by], [ox + 1.8 * ax + -0.8 * bx, oy + 1.8 * ay + -0.8 * by], [ox + 0.8 * ax + 0.2 * bx, oy + 0.8 * ay + 0.2 * by], [ox + 2.8 * ax + 0.2 * bx, oy + 2.8 * ay + 0.2 * by]]
+    } else {
+        eye_pts = [[ox + 2 * ax + -1.5 * bx, oy + 2 * ay + -1.5 * by], [ox + 1 * ax + -0.5 * bx, oy + 1 * ay + -0.5 * by], [ox + 2 * ax + -0.5 * bx, oy + 2 * ay + -0.5 * by], [ox + 1 * ax + 0.5 * bx, oy + 1 * ay + 0.5 * by], [ox + 2 * ax + 0.5 * bx, oy + 2 * ay + 0.5 * by]]
+    }
+}
+
+Create Function animate () {
+    // squash and stretch
+    let !mut pull = vel
+    if pull < 0 { pull = 0 - pull }
+    pull = pull * 0.022
+    stretch_v += (pull - stretch) * 0.22
+    stretch_v = stretch_v * 0.82
+    stretch += stretch_v
+    if stretch > 0.32 { stretch = 0.32 }
+    if stretch < -0.3 { stretch = -0.3 }
+
+    // nose up when climbing, nose down when diving
+    let !mut aim = vel * 0.05
+    if aim > 0.45 { aim = 0.45 }
+    if aim < -0.35 { aim = -0.35 }
+    tilt += (aim - tilt) * 0.22
+
+    // tuft and boots lag behind and wobble
+    tuft_v += (vel * -0.09 - tuft) * 0.2
+    tuft_v = tuft_v * 0.86
+    tuft += tuft_v
+    boot_v += (vel * -0.14 - boot) * 0.25
+    boot_v = boot_v * 0.83
+    boot += boot_v
+    if boot < -0.8 { boot = -0.8 }
+    if boot > 1.6 { boot = 1.6 }
+
+    // wing: strong stroke after a flap, panic flutter in a dive
+    wing_t += 1
+    if wing_t < 10 { wing = wing_strokes.[wing_t] }
+    else if vel > 6 {
+        if wing == -0.5 { wing = 0.3 } else { wing = -0.5 }
+    } else { wing = wing * 0.7 }
+}
+
+Create Function flap () {
+    // a flap replaces the fall, plus a small bonus if already climbing
+    if vel < 0 { vel = flap_power + vel * 0.12 }
+    else { vel = flap_power }
+    stretch = -0.28
+    stretch_v = 0.08
+    wing_t = 0
+    let px = bird_x - 32
+    let py = bird_y + 14
+    puffs = [[px, py, -3.5, 1.5, 14], [px, py, -2.5, 3, 12], [px, py, -4.5, 0.2, 10]] + puffs
+    puffs = puffs.take[18]
+}
+
+Create Function update_puffs () {
+    let !mut pool = []
+    let !mut dots = []
+    for !var !mut n in int 18 {
+        let puff = puffs.[n]
+        let life = puff.[4] - 1
+        let x = puff.[0] + puff.[2]
+        let y = puff.[1] + puff.[3]
+        pool = pool + [[x, y, puff.[2] * 0.92, puff.[3] * 0.92, life]]
+        if life > 0 { dots = dots + [[x, y]] }
+    }
+    puffs = pool
+    puff_pts = dots
+}
+
+// ---------- BACKGROUND ----------
+let !mut dash_x = 0
+let !mut star_x = 0
+
+Create Function scroll_background () {
+    dash_x -= scroll_speed
+    if dash_x < 0 { dash_x += 40 }
+    let !mut new_dashes = []
+    for !var !mut n in int 20 {
+        new_dashes = new_dashes + [[dash_x + n * 40, 572]]
+    }
+    dash_pts = new_dashes
+
+    star_x -= 0.5
+    if star_x < 0 { star_x += 400 }
+    let !mut new_stars = []
+    for !var !mut n in int star_count {
+        let x = star_x + star_map.[n].[0]
+        let y = star_map.[n].[1]
+        new_stars = new_stars + [[x, y], [x - 400, y], [x + 400, y]]
+    }
+    star_pts = new_stars
+}
+
+// ---------- GAME FLOW ----------
+Create Function reset_bird () {
+    bird_x = bird_home_x
+    bird_y = 270
+    vel = 0
+    push_x = 0
+    spin = 0
+    tilt = 0
+    bounced = False
+    puffs = no_puffs
+    puff_pts = []
+}
+
+Create Function get_ready (banner) {
+    state = "ready"
+    timer = 0
+    title_pts = banner
+    hint_full = hint_flap
+    Call reset_bird ()
+    Call reset_pipes ()
+    Call draw_pipes ()
+    vel = -1.6
+}
+
+Create Function new_game () {
+    score = 0
+    lives = 3
+    Call draw_score ()
+    Call draw_lives ()
+    Call get_ready (text_title)
+}
+
+Create Function get_hit () {
+    state = "hit"
+    timer = 0
+    lives -= 1
+    Call draw_lives ()
+    vel = -6
+    push_x = -3
+    shake = 14
+    stretch = -0.3
+}
+
+Create glibfs.init { win::* }
+Call new_game ()
+
+// ---------- MAIN LOOP ----------
+loop {
+    if win.open == False { Exit 0 }
+
+    // read every key once per frame (|| does not short-circuit)
+    let key_space = input.keyboard.key_pressed("space")
+    let key_up = input.keyboard.key_pressed("arr_up")
+    let key_w = input.keyboard.key_pressed("w")
+    let key_z = input.keyboard.key_pressed("z")
+    let key_q = input.keyboard.key_pressed("q")
+    let key_esc = input.keyboard.key_pressed("escape")
+    let tapped = key_space || key_up || key_w || key_z
+    if key_q || key_esc { Exit 0 }
+
+    tick += 1
+    timer += 1
+
+    if state == "ready" {
+        // float gently around the start height
+        vel += (270 - bird_y) * 0.012
+        bird_y += vel
+        Call scroll_background ()
+        if tapped {
+            state = "play"
+            title_pts = []
+            hint_pts = []
+            vel = 0
+            Call flap ()
+        }
+    } else if state == "play" {
+        if tapped { Call flap () }
+        vel += gravity
+        vel = vel * 0.992           // air drag
+        if vel > max_fall { vel = max_fall }
+        bird_y += vel
+        if bird_y < 22 {            // bonk on the ceiling
+            bird_y = 22
+            vel = 1.5
+            stretch = -0.3
+        }
+        Call move_pipes ()
+        Call scroll_background ()
+        Call check_crash ()
+        if crashed { Call get_hit () }
+        Call draw_pipes ()
+    } else {
+        // tumble, bounce once, then lie there
+        vel += gravity * 1.2
+        bird_y += vel
+        bird_x += push_x
+        if bird_x < 40 { bird_x = 40; push_x = 0 }
+        if bird_y + 19 >= ground_y {
+            bird_y = ground_y - 19
+            if bounced == False {
+                vel = vel * -0.45
+                stretch = -0.3
+                bounced = True
+            } else {
+                vel = 0
+                push_x = 0
+                spin = 2
+            }
+        }
+        if state == "hit" {
+            if push_x != 0 {
+                if tick > last_spin + 4 {
+                    last_spin = tick
+                    spin += 1
+                    if spin > 3 { spin = 0 }
+                }
+            }
+            if timer > 75 {
+                if lives > 0 {
+                    Call get_ready (text_ready)
+                } else {
+                    state = "over"
+                    timer = 0
+                    dim_pts = []        // clear the stage for the big letters
+                    lit_pts = []
+                    cap_pts = []
+                    title_pts = text_over
+                    hint_full = hint_retry
+                }
+            }
+        } else if tapped && timer > 30 {
+            Call new_game ()
+        }
+    }
+
+    // screen shake after a crash
+    if shake > 0 {
+        shake -= 1
+        if shake_x > 0 { shake_x = 0 - shake * 0.6 } else { shake_x = shake * 0.6 }
+        if shake == 0 { shake_x = 0 }
+        Call draw_pipes ()
+    }
+
+    // blinking instructions
+    if state == "ready" || state == "over" {
+        blink += 1
+        if blink > 50 { blink = 0 }
+        if blink < 34 { hint_pts = hint_full } else { hint_pts = [] }
+    }
+
+    Call animate ()
+    Call update_puffs ()
+    Call draw_bird ()
+
+    Wait Ms 15                  // ~60 frames per second. Lower = faster game
+}
