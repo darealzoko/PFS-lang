@@ -2,7 +2,8 @@
 //  JETTY BOOT  -  a retro Flappy Bird in PFS 1.0.1
 //  Run it from a terminal:  pfs run jetty_boot.pfs
 //  Click the game window, then:
-//  SPACE / UP / W / Z = flap        Q / ESC = quit
+//  SPACE / UP / W / Z = tap to flap, hold to fly up
+//  Q / ESC = quit
 // ============================================================
 
 import glibfs::Window
@@ -11,11 +12,13 @@ import random
 
 // ---------- TUNING (play with these!) ----------
 let gravity = 0.42         // pull per frame
-let flap_power = -7.2      // upward kick of one flap
+let flap_power = -8.5      // upward kick of one flap (7.2)
 let max_fall = 10          // terminal velocity
-let scroll_speed = 3.4     // how fast the structures come
+let scroll_speed = 5     // how fast the structures come (3.4)
+let hold_delay = 8         // frames before a held key turns into flying
+let hold_climb = -5        // rising speed while you hold (more negative = faster)
 let gap = 170              // height of the opening
-let spacing = 300          // distance between two structures
+let spacing = 350          // distance between two structures
 let max_step = 150         // max height change between two openings
 let top_min = 80
 let top_max = 310          // 560 (ground) - gap - 80
@@ -85,6 +88,9 @@ let !mut shake = 0
 let !mut shake_x = 0
 let !mut blink = 0
 let !mut last_spin = 0
+let !mut held_for = 0        // how long a jump key has been down
+let !mut lifting = False
+let !mut last_jet = 0
 
 // structures: [x, height of the top part, already counted]
 let !mut pipes = []
@@ -192,6 +198,15 @@ Create glibfs.rectlist as Variable hint_text {
     parent: win; size: wh 5, 5; points: hint_pts;
     color: { fill: hex "#39FF14"; };
 }
+// version number. Write sizes as "px 12", not "12px".
+Create glibfs.label as Variable ver {
+    parent: win;
+    size: wh 60, 20;
+    pos: 700, 500;
+    font: { color: hex "#FAFAFA"; size: px 12; };
+    text: "0.1.0";
+}
+
 // ---------- SCORE AND LIVES ----------
 Create Function draw_score () {
     let text = "" + score
@@ -424,10 +439,24 @@ Create Function flap () {
     stretch = -0.28
     stretch_v = 0.08
     wing_t = 0
+    Call emit_puffs ()
+}
+
+Create Function emit_puffs () {
     let px = bird_x - 32
     let py = bird_y + 14
     puffs = [[px, py, -3.5, 1.5, 14], [px, py, -2.5, 3, 12], [px, py, -4.5, 0.2, 10]] + puffs
     puffs = puffs.take[18]
+}
+
+// While a key is held: keep the wing beating and the jet puffing.
+Create Function jet () {
+    if tick > last_jet + 6 {
+        last_jet = tick
+        wing_t = 0
+        stretch_v += 0.05
+        Call emit_puffs ()
+    }
 }
 
 Create Function update_puffs () {
@@ -527,6 +556,12 @@ loop {
     let key_q = input.keyboard.key_pressed("q")
     let key_esc = input.keyboard.key_pressed("escape")
     let tapped = key_space || key_up || key_w || key_z
+    let hold_space = input.keyboard.key_held("space")
+    let hold_up = input.keyboard.key_held("arr_up")
+    let hold_w = input.keyboard.key_held("w")
+    let hold_z = input.keyboard.key_held("z")
+    if hold_space || hold_up || hold_w || hold_z { held_for += 1 } else { held_for = 0 }
+    lifting = held_for > hold_delay
     if key_q || key_esc { Exit 0 }
 
     tick += 1
@@ -546,14 +581,20 @@ loop {
         }
     } else if state == "play" {
         if tapped { Call flap () }
-        vel += gravity
-        vel = vel * 0.992           // air drag
+        if lifting && vel > hold_climb - 1 {
+            // held: ease into a steady climb
+            vel += (hold_climb - vel) * 0.18
+            Call jet ()
+        } else {
+            vel += gravity
+            vel = vel * 0.992       // air drag
+        }
         if vel > max_fall { vel = max_fall }
         bird_y += vel
         if bird_y < 22 {            // bonk on the ceiling
             bird_y = 22
-            vel = 1.5
-            stretch = -0.3
+            if lifting { vel = 0 }  // glide along the ceiling
+            else { vel = 1.5; stretch = -0.3 }
         }
         Call move_pipes ()
         Call scroll_background ()
