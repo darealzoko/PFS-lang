@@ -33,11 +33,23 @@ let !mut score = 0
 let !mut lives = 3
 let !mut level = 1
 let !mut bricks_left = 50
-let !mut game_over = False
+// "ready" (ball on paddle), "play", "paused" or "over"
+let !mut state = "ready"
+let !mut resume_state = "ready"
+
+// Texts and pause/game over panel (declared here so functions can change them)
+let !mut score_hud = ""
+let !mut lives_hud = ""
+let !mut banner_text = ""
+let !mut tip_text = ""
+let !mut menu_head = ""
+let !mut menu_line1 = ""
+let !mut menu_line2 = ""
+let !mut menu_line3 = ""
+let !mut panel_pts = []
 
 // Flashing level banner state
 let !mut flash_frames = 0
-let !mut flash_visible = False
 
 // Brick alive flags (1 = alive, 0 = broken)
 let !mut a0 = 1
@@ -211,7 +223,7 @@ Create glibfs.circle as Variable ball {
 
 Create glibfs.label as Variable banner {
     parent: win;
-    pos: 9999, 9999;
+    pos: 265, 250;
     size: wh 360, 60;
     text: banner_text;
     font: {
@@ -221,13 +233,58 @@ Create glibfs.label as Variable banner {
     };
 }
 
+Create glibfs.label as Variable tip {
+    parent: win;
+    pos: 235, 350;
+    size: wh 240, 28;
+    text: tip_text;
+    font: { size: px 16; color: hex "#9CA3AF"; };
+}
+
+// Pause / game over menu (created last so it draws on top)
+Create glibfs.rectlist as Variable menu_panel {
+    parent: win;
+    size: wh 300, 170;
+    points: panel_pts;
+    color: { fill: hex "#000000"; border: { enabled: true; width: px 2; color: hex "#FFFFFF"; }; };
+}
+Create glibfs.label as Variable menu_title {
+    parent: win;
+    pos: 230, 236;
+    size: wh 230, 40;
+    text: menu_head;
+    font: { size: px 30; color: hex "#FFFFFF"; format: { bold: true; }; };
+}
+Create glibfs.label as Variable menu_row1 {
+    parent: win;
+    pos: 240, 296;
+    size: wh 220, 24;
+    text: menu_line1;
+    font: { size: px 18; color: hex "#F3F4F6"; };
+}
+Create glibfs.label as Variable menu_row2 {
+    parent: win;
+    pos: 240, 324;
+    size: wh 220, 24;
+    text: menu_line2;
+    font: { size: px 18; color: hex "#F3F4F6"; };
+}
+Create glibfs.label as Variable menu_row3 {
+    parent: win;
+    pos: 240, 352;
+    size: wh 220, 24;
+    text: menu_line3;
+    font: { size: px 18; color: hex "#F3F4F6"; };
+}
+
 Create glibfs.init {
     win, hud_score, hud_lives, paddle, ball, banner,
     b0, b1, b2, b3, b4, b5, b6, b7, b8, b9,
     b10, b11, b12, b13, b14, b15, b16, b17, b18, b19,
     b20, b21, b22, b23, b24, b25, b26, b27, b28, b29,
     b30, b31, b32, b33, b34, b35, b36, b37, b38, b39,
-    b40, b41, b42, b43, b44, b45, b46, b47, b48, b49
+    b40, b41, b42, b43, b44, b45, b46, b47, b48, b49,
+    tip, menu_panel, menu_title, menu_row1, menu_row2, menu_row3
 }
 
 let !mut check_alive = 0
@@ -409,45 +466,90 @@ Create Function reset_ball_for_level () {
     if spd < 4 { spd = 4 }
     paddle_x = 268
     ball_x = 313
-    ball_y = 320
+    ball_y = paddle_y - ball_size
+    state = "ready"
     ball_vx = spd
     ball_vy = -spd
     paddle.modify { pos: paddle_x, 432; }
     ball.modify { pos: ball_x, ball_y; }
 }
 
-banner_text = ""
-Call sync_hud ()
-Call reset_ball_for_level ()
+Create Function show_menu (m_head, m_one, m_two, m_three) {
+    menu_head = m_head
+    menu_line1 = m_one
+    menu_line2 = m_two
+    menu_line3 = m_three
+    panel_pts = [[170, 220]]
+}
+
+Create Function hide_menu () {
+    menu_head = ""
+    menu_line1 = ""
+    menu_line2 = ""
+    menu_line3 = ""
+    panel_pts = []
+}
+
+Create Function new_game () {
+    score = 0
+    lives = 3
+    level = 1
+    flash_frames = 0
+    banner_text = ""
+    tip_text = ""
+    Call hide_menu ()
+    Call reset_bricks ()
+    Call sync_hud ()
+    Call reset_ball_for_level ()
+}
+
+Call new_game ()
 
 loop {
     if win.open == false {
         Exit 0
     }
 
+    // Read each key once per frame so no press stays queued
+    let key_space = input.keyboard.key_pressed("space")
+    let key_enter = input.keyboard.key_pressed("enter")
+    let key_p = input.keyboard.key_pressed("p")
+    let key_esc = input.keyboard.key_pressed("escape")
+    let key_r = input.keyboard.key_pressed("r")
+    let key_q = input.keyboard.key_pressed("q")
+    let pause_key = key_p || key_esc
+
+    if key_r {
+        Call new_game ()
+    } else if state == "paused" {
+        if key_q {
+            Exit 0
+        }
+        if pause_key {
+            state = resume_state
+            Call hide_menu ()
+        }
+    } else if pause_key && state != "over" {
+        resume_state = state
+        state = "paused"
+        banner_text = ""
+        tip_text = ""
+        Call show_menu ("PAUSED", "P / Esc : resume", "R : restart", "Q : quit")
+    }
+
     // Flash "Level N" banner for ~1.5s (90 frames at 16ms)
-    if flash_frames > 0 {
+    if flash_frames > 0 && state != "paused" {
         flash_frames -= 1
         let bucket = flash_frames / 10
         let parity = bucket - (bucket / 2) * 2
-        if parity == 0 {
-            if flash_visible == false {
-                flash_visible = True
-                banner.modify { pos: abs 220, 250; }
-            }
+        if parity == 0 && flash_frames > 0 {
+            banner_text = r"Level {level}"
         } else {
-            if flash_visible == true {
-                flash_visible = False
-                banner.modify { pos: abs 9999, 9999; }
-            }
-        }
-        if flash_frames == 0 {
-            flash_visible = False
-            banner.modify { pos: abs 9999, 9999; }
+            banner_text = ""
         }
     }
 
-    if game_over == false {
+    if state == "ready" || state == "play" {
         // Paddle input (Arrow keys or A/D)
         let move_left = input.keyboard.key_held("arrowleft") || input.keyboard.key_held("a")
         let move_right = input.keyboard.key_held("arrowright") || input.keyboard.key_held("d")
@@ -467,91 +569,102 @@ loop {
         }
         paddle.modify { pos: paddle_x, 432; }
 
-        // Ball motion
-        ball_x += ball_vx
-        ball_y += ball_vy
-
-        // Left / right walls
-        if ball_x <= 0 {
-            ball_x = 0
-            ball_vx = -ball_vx
-        }
-        if ball_x >= win_w - ball_size {
-            ball_x = win_w - ball_size
-            ball_vx = -ball_vx
+        // Waiting to launch: the ball rides on the paddle
+        if state == "ready" {
+            ball_x = paddle_x + paddle_w / 2 - ball_r
+            ball_y = paddle_y - ball_size
+            tip_text = "Press Space to launch"
+            if key_space || key_enter {
+                state = "play"
+                tip_text = ""
+            }
         }
 
-        // Top wall (below HUD)
-        if ball_y <= 44 {
-            ball_y = 44
-            ball_vy = -ball_vy
-        }
+        if state == "play" {
+            // Ball motion
+            ball_x += ball_vx
+            ball_y += ball_vy
 
-        // Paddle collision (with slight English based on hit offset)
-        let ball_bottom = ball_y + ball_size
-        let ball_center = ball_x + ball_r
-        if ball_vy > 0 && ball_bottom >= paddle_y && ball_y <= paddle_y + paddle_h {
-            if ball_center >= paddle_x && ball_center <= paddle_x + paddle_w {
-                ball_y = paddle_y - ball_size
+            // Left / right walls
+            if ball_x <= 0 {
+                ball_x = 0
+                ball_vx = -ball_vx
+            }
+            if ball_x >= win_w - ball_size {
+                ball_x = win_w - ball_size
+                ball_vx = -ball_vx
+            }
+
+            // Top wall (below HUD)
+            if ball_y <= 44 {
+                ball_y = 44
                 ball_vy = -ball_vy
-                let rel = (ball_center - (paddle_x + paddle_w / 2)) / 24
-                if rel < -2 { rel = -2 }
-                if rel > 2 { rel = 2 }
-                let pct = 100 + (level - 1) * 15
-                let base_vx = (3 * pct) / 100
-                if base_vx < 3 { base_vx = 3 }
-                if rel == 0 {
-                    if ball_vx < 0 { ball_vx = -base_vx } else { ball_vx = base_vx }
-                } else {
-                    ball_vx = (rel * 2 * pct) / 100
-                }
             }
-        }
 
-        // Brick collisions
-        let !mut i = 0
-        let !mut hit_brick = False
-        while i < 50 {
-            Call read_alive (i)
-            if check_alive == 1 && hit_brick == false {
-                let x = bx.[i]
-                let y = by.[i]
-                let overlap_x = ball_x + ball_size > x && ball_x < x + brick_w
-                let overlap_y = ball_y + ball_size > y && ball_y < y + brick_h
-                if overlap_x && overlap_y {
-                    Call break_brick (i)
-                    bricks_left -= 1
-                    score += 10
-                    hit_brick = True
+            // Paddle collision (with slight English based on hit offset)
+            let ball_bottom = ball_y + ball_size
+            let ball_center = ball_x + ball_r
+            if ball_vy > 0 && ball_bottom >= paddle_y && ball_y <= paddle_y + paddle_h {
+                if ball_center >= paddle_x && ball_center <= paddle_x + paddle_w {
+                    ball_y = paddle_y - ball_size
                     ball_vy = -ball_vy
-                    Call sync_hud ()
+                    let rel = (ball_center - (paddle_x + paddle_w / 2)) / 24
+                    if rel < -2 { rel = -2 }
+                    if rel > 2 { rel = 2 }
+                    let pct = 100 + (level - 1) * 15
+                    let base_vx = (3 * pct) / 100
+                    if base_vx < 3 { base_vx = 3 }
+                    if rel == 0 {
+                        if ball_vx < 0 { ball_vx = -base_vx } else { ball_vx = base_vx }
+                    } else {
+                        ball_vx = (rel * 2 * pct) / 100
+                    }
                 }
             }
-            i += 1
-        }
 
-        // Level clear -> advance to Level N+1 with flashing banner & faster ball
-        if bricks_left <= 0 {
-            level += 1
-            banner_text = r"Level {level}"
-            flash_frames = 90
-            flash_visible = True
-            banner.modify { pos: abs 220, 250; }
-            Call reset_bricks ()
-            Call sync_hud ()
-            Call reset_ball_for_level ()
-        }
+            // Brick collisions
+            let !mut i = 0
+            let !mut hit_brick = False
+            while i < 50 {
+                Call read_alive (i)
+                if check_alive == 1 && hit_brick == false {
+                    let x = bx.[i]
+                    let y = by.[i]
+                    let overlap_x = ball_x + ball_size > x && ball_x < x + brick_w
+                    let overlap_y = ball_y + ball_size > y && ball_y < y + brick_h
+                    if overlap_x && overlap_y {
+                        Call break_brick (i)
+                        bricks_left -= 1
+                        score += 10
+                        hit_brick = True
+                        ball_vy = -ball_vy
+                        Call sync_hud ()
+                    }
+                }
+                i += 1
+            }
 
-        // Bottom out-of-bounds
-        if ball_y > win_h {
-            lives -= 1
-            Call sync_hud ()
-            if lives <= 0 {
-                game_over = True
-                banner_text = "GAME OVER"
-                banner.modify { pos: abs 220, 250; }
-            } else {
+            // Level clear -> advance to Level N+1 with flashing banner & faster ball
+            if bricks_left <= 0 {
+                level += 1
+                flash_frames = 90
+                Call reset_bricks ()
+                Call sync_hud ()
                 Call reset_ball_for_level ()
+            }
+
+            // Bottom out-of-bounds
+            if ball_y > win_h {
+                lives -= 1
+                Call sync_hud ()
+                if lives <= 0 {
+                    state = "over"
+                    banner_text = ""
+                    flash_frames = 0
+                    Call show_menu ("GAME OVER", "R : play again", "", "")
+                } else {
+                    Call reset_ball_for_level ()
+                }
             }
         }
 
