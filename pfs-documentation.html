@@ -4,7 +4,7 @@
 <meta charset="utf-8"/>
 <meta content="width=device-width, initial-scale=1" name="viewport"/>
 <meta content="light" name="color-scheme"/>
-<title>PFS Documentation — Language Reference v1.1.1</title>
+<title>PFS Documentation — Language Reference v1.1.2</title>
 <style>
     :root { color-scheme: light; }
     body { max-width: 1180px; margin: 0 auto; padding: 1.5rem; color: #171717; background: #fff; font: 16px/1.6 system-ui, sans-serif; }
@@ -80,7 +80,7 @@
 <p><strong>Language reference · CLI runtime · Random library · GUI · String processing</strong></p>
 <h1>PFS Documentation</h1>
 <p>Core syntax, compiler behavior, random library, GUI toolkit and the Doom memory-management library.</p>
-<p><strong>Language version:</strong> 1.1.1   <strong>Bytecode:</strong> PFSBC v14</p>
+<p><strong>Language version:</strong> 1.1.2   <strong>Bytecode:</strong> PFSBC v14</p>
 </header>
 <div aria-label="Display and language settings" class="toolbar"><button id="theme-toggle" type="button">Dark mode</button></div>
 <div class="layout">
@@ -132,12 +132,12 @@
 <h2>PFS at a glance</h2>
 <p>PFS is a general-purpose language with syntax influenced by English-like declarations and operations. This reference describes both the language design and the features implemented by the current CLI compiler.</p>
 <dl class="metadata">
-<div><dt>Document version</dt><dd>1.1.1</dd></div>
-<div><dt>Compiler version</dt><dd>1.1.1</dd></div>
+<div><dt>Document version</dt><dd>1.1.2</dd></div>
+<div><dt>Compiler version</dt><dd>1.1.2</dd></div>
 <div><dt>Bytecode format</dt><dd>PFSBC v14</dd></div>
 </dl>
 <h3>Implementation scope</h3>
-<p><strong>CLI Supported</strong> means implemented by the PFS 1.1.1 CLI compiler/runtime. <strong>Language Reference</strong> describes syntax from the original Notys/application example and may not be implemented by the CLI. <strong>Not Implemented In CLI</strong> means the parser/runtime rejects the construct or the required external runtime is unavailable.</p>
+<p><strong>CLI Supported</strong> means implemented by the PFS 1.1.2 CLI compiler/runtime. <strong>Language Reference</strong> describes syntax from the original Notys/application example and may not be implemented by the CLI. <strong>Not Implemented In CLI</strong> means the parser/runtime rejects the construct or the required external runtime is unavailable.</p>
 <p>A feature appearing in the language reference does not automatically mean that the current CLI compiler can execute it.</p>
 <h3>Currently supported by the CLI</h3>
 <ul>
@@ -174,7 +174,7 @@ import Doom</code></pre><p>The Doom import enables the parser/compiler to accept
 
 <details class="topic" id="pfs-2-2"><summary><span class="topic-number">2.2</span><span>PFS version import</span></summary><div class="topic-content"><div class="statuses"><span class="status status-yes">CLI Supported</span></div><h4>Syntax</h4><pre><code>import PFS::{Version}</code></pre><h4>Example</h4><pre><code>import PFS::{Version}
 let pfsver = pfs.version
-Log.Out pfsver</code></pre><p>OUTPUT WITH THIS DOCUMENT'S COMPILER VERSION:</p><pre><code>1.1.1</code></pre><h4>Notes</h4><ul><li>Version is the only PFS item currently exported by the CLI.</li><li>The imported name is case-insensitive, so VERSION is also accepted by the current parser.</li><li>Accessing pfs.version without importing Version produces an error with a help suggestion.</li><li>pfs.version reports the PFS compiler/runtime version.</li></ul></div></details>
+Log.Out pfsver</code></pre><p>OUTPUT WITH THIS DOCUMENT'S COMPILER VERSION:</p><pre><code>1.1.2</code></pre><h4>Notes</h4><ul><li>Version is the only PFS item currently exported by the CLI.</li><li>The imported name is case-insensitive, so VERSION is also accepted by the current parser.</li><li>Accessing pfs.version without importing Version produces an error with a help suggestion.</li><li>pfs.version reports the PFS compiler/runtime version.</li></ul></div></details>
 
 <details class="topic" id="pfs-2-3"><summary><span class="topic-number">2.3</span><span>Random library import</span></summary><div class="topic-content"><div class="statuses"><span class="status status-yes">CLI Supported</span></div><h4>Syntax</h4><pre><code>import random
 import random::Int
@@ -663,7 +663,7 @@ cargo run -- compile program.pfs
 cargo run -- build program.pfs -o output
 cargo run -- run program.pfbc</code></pre></div></details>
 
-<details class="topic" id="pfs-19-2"><summary><span class="topic-number">19.2</span><span>Bytecode</span></summary><div class="topic-content"><p>The .pfbc output is PFS VM bytecode, not machine code and not a standalone native executable.</p><p>The 1.1.1 compiler writes PFSBC v14 bytecode. The decoder also accepts older PFSBC v6 through v13 files when they use instructions supported by the current runtime. Bytecode using unsupported instructions cannot be run and should be recompiled with a compatible compiler.</p></div></details>
+<details class="topic" id="pfs-19-2"><summary><span class="topic-number">19.2</span><span>Bytecode</span></summary><div class="topic-content"><p>The .pfbc output is PFS VM bytecode, not machine code and not a standalone native executable.</p><p>The 1.1.2 compiler writes PFSBC v14 bytecode. The decoder also accepts older PFSBC v6 through v13 files when they use instructions supported by the current runtime. Bytecode using unsupported instructions cannot be run and should be recompiled with a compatible compiler.</p></div></details>
 
 <details class="topic" id="pfs-19-3"><summary><span class="topic-number">19.3</span><span>Build targets</span></summary><div class="topic-content"><p>The build command supports multiple output targets:</p><div class="table-wrap"><table><thead><tr><th>Flag</th><th>Target</th></tr></thead><tbody><tr><td>-o, --output</td><td>Host OS and architecture (default)</td></tr><tr><td>-ob</td><td>Raw PFS VM bytecode (.pfbc)</td></tr><tr><td>-ol</td><td>Linux x86_64 ELF executable</td></tr><tr><td>-ow</td><td>Windows x86_64 executable (.exe)</td></tr><tr><td>-odi</td><td>macOS Intel executable (x86_64)</td></tr><tr><td>-oda</td><td>macOS Apple Silicon executable (arm64)</td></tr><tr><td>-od</td><td>macOS Universal binary (requires lipo)</td></tr></tbody></table></div><p>Cross-target builds require runtime stubs in <code>&lt;exe_dir&gt;/runtimes/</code> (or in the <code>PFS_RUNTIMES_DIR</code> directory): pfs-linux-x86_64, pfs-windows-x86_64.exe, pfs-darwin-x86_64, and pfs-darwin-arm64. A matching host build falls back to the current PFS executable when its stub is absent.</p><h4>Examples</h4><pre><code>pfs build hello.pfs -o hello           # host executable
 pfs build hello.pfs -ob hello.pfbc     # raw bytecode
@@ -810,7 +810,7 @@ let player = !Doom.Respawn Player()</code></pre></div></details>
 </main>
 </div>
 <footer>
-<p>Reference content is based on the PFS 1.1.1 language and CLI implementation. Chapter text is structured with HTML headings, paragraphs, lists, tables and code examples.</p>
+<p>Reference content is based on the PFS 1.1.2 language and CLI implementation. Chapter text is structured with HTML headings, paragraphs, lists, tables and code examples.</p>
 </footer>
 <script>
     // Open the relevant chapter and subsection when using the contents menu.
