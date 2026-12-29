@@ -5,7 +5,7 @@
 //
 //  LEFT / RIGHT   move              UP or X    rotate clockwise
 //  DOWN           soft drop         Z or W     rotate counter-clockwise
-//  SPACE          hard drop         C          hold
+//  ENTER          hard drop         C          hold
 //  P              pause             R          restart (paused / game over)
 //  Q or ESC       quit
 // ============================================================
@@ -134,7 +134,7 @@ Create glibfs.mainwindow as Variable win {
     res: 600, 640;
     resizable: false;
     fill: hex "#101018";
-    title: "Tetris";
+    title: "Tetris -- 0.1.1";
 }
 
 Create glibfs.rect as Variable frame {
@@ -692,7 +692,7 @@ loop {
     let key_x = input.keyboard.key_pressed("x")
     let key_z = input.keyboard.key_pressed("z")
     let key_w = input.keyboard.key_pressed("w")
-    let key_space = input.keyboard.key_pressed("space")
+    let key_space = input.keyboard.key_pressed("enter")
     let key_c = input.keyboard.key_pressed("c")
     let key_p = input.keyboard.key_pressed("p")
     let key_r = input.keyboard.key_pressed("r")
