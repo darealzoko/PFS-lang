@@ -1,0 +1,562 @@
+import glibfs::Window
+import inputs::Keyboard
+
+// Window & layout constants
+let win_w = 640
+let win_h = 480
+let pad_x = 24
+let top_y = 60
+
+let paddle_w = 104
+let paddle_h = 16
+let paddle_y = 432
+let paddle_speed = 9
+
+let ball_size = 14
+let ball_r = 7
+
+let brick_cols = 10
+let brick_rows = 5
+let brick_gap = 6
+let brick_w = 53
+let brick_h = 20
+
+// Game state
+let !mut paddle_x = 268
+let !mut ball_x = 313
+let !mut ball_y = 320
+let !mut base_speed = 4
+let !mut ball_vx = 4
+let !mut ball_vy = -4
+
+let !mut score = 0
+let !mut lives = 3
+let !mut level = 1
+let !mut bricks_left = 50
+let !mut game_over = False
+
+// Flashing level banner state
+let !mut flash_frames = 0
+let !mut flash_visible = False
+
+// Brick alive flags (1 = alive, 0 = broken)
+let !mut a0 = 1
+let !mut a1 = 1
+let !mut a2 = 1
+let !mut a3 = 1
+let !mut a4 = 1
+let !mut a5 = 1
+let !mut a6 = 1
+let !mut a7 = 1
+let !mut a8 = 1
+let !mut a9 = 1
+let !mut a10 = 1
+let !mut a11 = 1
+let !mut a12 = 1
+let !mut a13 = 1
+let !mut a14 = 1
+let !mut a15 = 1
+let !mut a16 = 1
+let !mut a17 = 1
+let !mut a18 = 1
+let !mut a19 = 1
+let !mut a20 = 1
+let !mut a21 = 1
+let !mut a22 = 1
+let !mut a23 = 1
+let !mut a24 = 1
+let !mut a25 = 1
+let !mut a26 = 1
+let !mut a27 = 1
+let !mut a28 = 1
+let !mut a29 = 1
+let !mut a30 = 1
+let !mut a31 = 1
+let !mut a32 = 1
+let !mut a33 = 1
+let !mut a34 = 1
+let !mut a35 = 1
+let !mut a36 = 1
+let !mut a37 = 1
+let !mut a38 = 1
+let !mut a39 = 1
+let !mut a40 = 1
+let !mut a41 = 1
+let !mut a42 = 1
+let !mut a43 = 1
+let !mut a44 = 1
+let !mut a45 = 1
+let !mut a46 = 1
+let !mut a47 = 1
+let !mut a48 = 1
+let !mut a49 = 1
+
+// Brick coordinates
+let !mut bx = []
+let !mut by = []
+
+let !mut r = 0
+while r < brick_rows {
+    let !mut c = 0
+    while c < brick_cols {
+        let x = pad_x + c * (brick_w + brick_gap)
+        let y = top_y + r * (brick_h + brick_gap)
+        bx = bx + [x]
+        by = by + [y]
+        c += 1
+    }
+    r += 1
+}
+
+Create glibfs.mainwindow as Variable win {
+    res: 640, 480;
+    resizable: false;
+    title: "PFS Breakout";
+    fill: hex "#12151C";
+}
+
+Create glibfs.label as Variable hud_score {
+    parent: win;
+    pos: 20, 16;
+    size: wh 240, 28;
+    text: score_hud;
+    font: {
+        size: px 18;
+        color: hex "#F3F4F6";
+        format: { bold: true; };
+    };
+}
+
+Create glibfs.label as Variable hud_lives {
+    parent: win;
+    pos: 460, 16;
+    size: wh 160, 28;
+    text: lives_hud;
+    font: {
+        size: px 18;
+        color: hex "#93C5FD";
+        format: { bold: true; };
+    };
+}
+
+// 5 rows x 10 cols = 50 bricks
+Create glibfs.rect as Variable b0 { parent: win; pos: 24, 60; size: wh 53, 20; color: { fill: hex "#EF4444"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b1 { parent: win; pos: 83, 60; size: wh 53, 20; color: { fill: hex "#EF4444"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b2 { parent: win; pos: 142, 60; size: wh 53, 20; color: { fill: hex "#EF4444"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b3 { parent: win; pos: 201, 60; size: wh 53, 20; color: { fill: hex "#EF4444"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b4 { parent: win; pos: 260, 60; size: wh 53, 20; color: { fill: hex "#EF4444"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b5 { parent: win; pos: 319, 60; size: wh 53, 20; color: { fill: hex "#EF4444"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b6 { parent: win; pos: 378, 60; size: wh 53, 20; color: { fill: hex "#EF4444"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b7 { parent: win; pos: 437, 60; size: wh 53, 20; color: { fill: hex "#EF4444"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b8 { parent: win; pos: 496, 60; size: wh 53, 20; color: { fill: hex "#EF4444"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b9 { parent: win; pos: 555, 60; size: wh 53, 20; color: { fill: hex "#EF4444"; border: { enabled: false; }; }; }
+
+Create glibfs.rect as Variable b10 { parent: win; pos: 24, 86; size: wh 53, 20; color: { fill: hex "#F97316"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b11 { parent: win; pos: 83, 86; size: wh 53, 20; color: { fill: hex "#F97316"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b12 { parent: win; pos: 142, 86; size: wh 53, 20; color: { fill: hex "#F97316"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b13 { parent: win; pos: 201, 86; size: wh 53, 20; color: { fill: hex "#F97316"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b14 { parent: win; pos: 260, 86; size: wh 53, 20; color: { fill: hex "#F97316"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b15 { parent: win; pos: 319, 86; size: wh 53, 20; color: { fill: hex "#F97316"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b16 { parent: win; pos: 378, 86; size: wh 53, 20; color: { fill: hex "#F97316"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b17 { parent: win; pos: 437, 86; size: wh 53, 20; color: { fill: hex "#F97316"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b18 { parent: win; pos: 496, 86; size: wh 53, 20; color: { fill: hex "#F97316"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b19 { parent: win; pos: 555, 86; size: wh 53, 20; color: { fill: hex "#F97316"; border: { enabled: false; }; }; }
+
+Create glibfs.rect as Variable b20 { parent: win; pos: 24, 112; size: wh 53, 20; color: { fill: hex "#EAB308"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b21 { parent: win; pos: 83, 112; size: wh 53, 20; color: { fill: hex "#EAB308"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b22 { parent: win; pos: 142, 112; size: wh 53, 20; color: { fill: hex "#EAB308"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b23 { parent: win; pos: 201, 112; size: wh 53, 20; color: { fill: hex "#EAB308"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b24 { parent: win; pos: 260, 112; size: wh 53, 20; color: { fill: hex "#EAB308"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b25 { parent: win; pos: 319, 112; size: wh 53, 20; color: { fill: hex "#EAB308"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b26 { parent: win; pos: 378, 112; size: wh 53, 20; color: { fill: hex "#EAB308"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b27 { parent: win; pos: 437, 112; size: wh 53, 20; color: { fill: hex "#EAB308"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b28 { parent: win; pos: 496, 112; size: wh 53, 20; color: { fill: hex "#EAB308"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b29 { parent: win; pos: 555, 112; size: wh 53, 20; color: { fill: hex "#EAB308"; border: { enabled: false; }; }; }
+
+Create glibfs.rect as Variable b30 { parent: win; pos: 24, 138; size: wh 53, 20; color: { fill: hex "#22C55E"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b31 { parent: win; pos: 83, 138; size: wh 53, 20; color: { fill: hex "#22C55E"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b32 { parent: win; pos: 142, 138; size: wh 53, 20; color: { fill: hex "#22C55E"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b33 { parent: win; pos: 201, 138; size: wh 53, 20; color: { fill: hex "#22C55E"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b34 { parent: win; pos: 260, 138; size: wh 53, 20; color: { fill: hex "#22C55E"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b35 { parent: win; pos: 319, 138; size: wh 53, 20; color: { fill: hex "#22C55E"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b36 { parent: win; pos: 378, 138; size: wh 53, 20; color: { fill: hex "#22C55E"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b37 { parent: win; pos: 437, 138; size: wh 53, 20; color: { fill: hex "#22C55E"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b38 { parent: win; pos: 496, 138; size: wh 53, 20; color: { fill: hex "#22C55E"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b39 { parent: win; pos: 555, 138; size: wh 53, 20; color: { fill: hex "#22C55E"; border: { enabled: false; }; }; }
+
+Create glibfs.rect as Variable b40 { parent: win; pos: 24, 164; size: wh 53, 20; color: { fill: hex "#06B6D4"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b41 { parent: win; pos: 83, 164; size: wh 53, 20; color: { fill: hex "#06B6D4"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b42 { parent: win; pos: 142, 164; size: wh 53, 20; color: { fill: hex "#06B6D4"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b43 { parent: win; pos: 201, 164; size: wh 53, 20; color: { fill: hex "#06B6D4"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b44 { parent: win; pos: 260, 164; size: wh 53, 20; color: { fill: hex "#06B6D4"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b45 { parent: win; pos: 319, 164; size: wh 53, 20; color: { fill: hex "#06B6D4"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b46 { parent: win; pos: 378, 164; size: wh 53, 20; color: { fill: hex "#06B6D4"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b47 { parent: win; pos: 437, 164; size: wh 53, 20; color: { fill: hex "#06B6D4"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b48 { parent: win; pos: 496, 164; size: wh 53, 20; color: { fill: hex "#06B6D4"; border: { enabled: false; }; }; }
+Create glibfs.rect as Variable b49 { parent: win; pos: 555, 164; size: wh 53, 20; color: { fill: hex "#06B6D4"; border: { enabled: false; }; }; }
+
+Create glibfs.rect as Variable paddle {
+    parent: win;
+    pos: 268, 432;
+    size: wh 104, 16;
+    color: { fill: hex "#E5E7EB"; border: { enabled: false; }; };
+}
+
+Create glibfs.circle as Variable ball {
+    parent: win;
+    pos: 313, 320;
+    radius: px 7;
+    color: { fill: hex "#F43F5E"; border: { enabled: false; }; };
+}
+
+Create glibfs.label as Variable banner {
+    parent: win;
+    pos: 9999, 9999;
+    size: wh 360, 60;
+    text: banner_text;
+    font: {
+        size: px 32;
+        color: hex "#FFFFFF";
+        format: { bold: true; };
+    };
+}
+
+Create glibfs.init {
+    win, hud_score, hud_lives, paddle, ball, banner,
+    b0, b1, b2, b3, b4, b5, b6, b7, b8, b9,
+    b10, b11, b12, b13, b14, b15, b16, b17, b18, b19,
+    b20, b21, b22, b23, b24, b25, b26, b27, b28, b29,
+    b30, b31, b32, b33, b34, b35, b36, b37, b38, b39,
+    b40, b41, b42, b43, b44, b45, b46, b47, b48, b49
+}
+
+let !mut check_alive = 0
+
+Create Function read_alive (idx) {
+    check_alive = 0
+    if idx == 0 { check_alive = a0 }
+    if idx == 1 { check_alive = a1 }
+    if idx == 2 { check_alive = a2 }
+    if idx == 3 { check_alive = a3 }
+    if idx == 4 { check_alive = a4 }
+    if idx == 5 { check_alive = a5 }
+    if idx == 6 { check_alive = a6 }
+    if idx == 7 { check_alive = a7 }
+    if idx == 8 { check_alive = a8 }
+    if idx == 9 { check_alive = a9 }
+    if idx == 10 { check_alive = a10 }
+    if idx == 11 { check_alive = a11 }
+    if idx == 12 { check_alive = a12 }
+    if idx == 13 { check_alive = a13 }
+    if idx == 14 { check_alive = a14 }
+    if idx == 15 { check_alive = a15 }
+    if idx == 16 { check_alive = a16 }
+    if idx == 17 { check_alive = a17 }
+    if idx == 18 { check_alive = a18 }
+    if idx == 19 { check_alive = a19 }
+    if idx == 20 { check_alive = a20 }
+    if idx == 21 { check_alive = a21 }
+    if idx == 22 { check_alive = a22 }
+    if idx == 23 { check_alive = a23 }
+    if idx == 24 { check_alive = a24 }
+    if idx == 25 { check_alive = a25 }
+    if idx == 26 { check_alive = a26 }
+    if idx == 27 { check_alive = a27 }
+    if idx == 28 { check_alive = a28 }
+    if idx == 29 { check_alive = a29 }
+    if idx == 30 { check_alive = a30 }
+    if idx == 31 { check_alive = a31 }
+    if idx == 32 { check_alive = a32 }
+    if idx == 33 { check_alive = a33 }
+    if idx == 34 { check_alive = a34 }
+    if idx == 35 { check_alive = a35 }
+    if idx == 36 { check_alive = a36 }
+    if idx == 37 { check_alive = a37 }
+    if idx == 38 { check_alive = a38 }
+    if idx == 39 { check_alive = a39 }
+    if idx == 40 { check_alive = a40 }
+    if idx == 41 { check_alive = a41 }
+    if idx == 42 { check_alive = a42 }
+    if idx == 43 { check_alive = a43 }
+    if idx == 44 { check_alive = a44 }
+    if idx == 45 { check_alive = a45 }
+    if idx == 46 { check_alive = a46 }
+    if idx == 47 { check_alive = a47 }
+    if idx == 48 { check_alive = a48 }
+    if idx == 49 { check_alive = a49 }
+}
+
+Create Function break_brick (idx) {
+    if idx == 0 { a0 = 0; b0.modify { pos: abs 9999, 9999; }; }
+    if idx == 1 { a1 = 0; b1.modify { pos: abs 9999, 9999; }; }
+    if idx == 2 { a2 = 0; b2.modify { pos: abs 9999, 9999; }; }
+    if idx == 3 { a3 = 0; b3.modify { pos: abs 9999, 9999; }; }
+    if idx == 4 { a4 = 0; b4.modify { pos: abs 9999, 9999; }; }
+    if idx == 5 { a5 = 0; b5.modify { pos: abs 9999, 9999; }; }
+    if idx == 6 { a6 = 0; b6.modify { pos: abs 9999, 9999; }; }
+    if idx == 7 { a7 = 0; b7.modify { pos: abs 9999, 9999; }; }
+    if idx == 8 { a8 = 0; b8.modify { pos: abs 9999, 9999; }; }
+    if idx == 9 { a9 = 0; b9.modify { pos: abs 9999, 9999; }; }
+    if idx == 10 { a10 = 0; b10.modify { pos: abs 9999, 9999; }; }
+    if idx == 11 { a11 = 0; b11.modify { pos: abs 9999, 9999; }; }
+    if idx == 12 { a12 = 0; b12.modify { pos: abs 9999, 9999; }; }
+    if idx == 13 { a13 = 0; b13.modify { pos: abs 9999, 9999; }; }
+    if idx == 14 { a14 = 0; b14.modify { pos: abs 9999, 9999; }; }
+    if idx == 15 { a15 = 0; b15.modify { pos: abs 9999, 9999; }; }
+    if idx == 16 { a16 = 0; b16.modify { pos: abs 9999, 9999; }; }
+    if idx == 17 { a17 = 0; b17.modify { pos: abs 9999, 9999; }; }
+    if idx == 18 { a18 = 0; b18.modify { pos: abs 9999, 9999; }; }
+    if idx == 19 { a19 = 0; b19.modify { pos: abs 9999, 9999; }; }
+    if idx == 20 { a20 = 0; b20.modify { pos: abs 9999, 9999; }; }
+    if idx == 21 { a21 = 0; b21.modify { pos: abs 9999, 9999; }; }
+    if idx == 22 { a22 = 0; b22.modify { pos: abs 9999, 9999; }; }
+    if idx == 23 { a23 = 0; b23.modify { pos: abs 9999, 9999; }; }
+    if idx == 24 { a24 = 0; b24.modify { pos: abs 9999, 9999; }; }
+    if idx == 25 { a25 = 0; b25.modify { pos: abs 9999, 9999; }; }
+    if idx == 26 { a26 = 0; b26.modify { pos: abs 9999, 9999; }; }
+    if idx == 27 { a27 = 0; b27.modify { pos: abs 9999, 9999; }; }
+    if idx == 28 { a28 = 0; b28.modify { pos: abs 9999, 9999; }; }
+    if idx == 29 { a29 = 0; b29.modify { pos: abs 9999, 9999; }; }
+    if idx == 30 { a30 = 0; b30.modify { pos: abs 9999, 9999; }; }
+    if idx == 31 { a31 = 0; b31.modify { pos: abs 9999, 9999; }; }
+    if idx == 32 { a32 = 0; b32.modify { pos: abs 9999, 9999; }; }
+    if idx == 33 { a33 = 0; b33.modify { pos: abs 9999, 9999; }; }
+    if idx == 34 { a34 = 0; b34.modify { pos: abs 9999, 9999; }; }
+    if idx == 35 { a35 = 0; b35.modify { pos: abs 9999, 9999; }; }
+    if idx == 36 { a36 = 0; b36.modify { pos: abs 9999, 9999; }; }
+    if idx == 37 { a37 = 0; b37.modify { pos: abs 9999, 9999; }; }
+    if idx == 38 { a38 = 0; b38.modify { pos: abs 9999, 9999; }; }
+    if idx == 39 { a39 = 0; b39.modify { pos: abs 9999, 9999; }; }
+    if idx == 40 { a40 = 0; b40.modify { pos: abs 9999, 9999; }; }
+    if idx == 41 { a41 = 0; b41.modify { pos: abs 9999, 9999; }; }
+    if idx == 42 { a42 = 0; b42.modify { pos: abs 9999, 9999; }; }
+    if idx == 43 { a43 = 0; b43.modify { pos: abs 9999, 9999; }; }
+    if idx == 44 { a44 = 0; b44.modify { pos: abs 9999, 9999; }; }
+    if idx == 45 { a45 = 0; b45.modify { pos: abs 9999, 9999; }; }
+    if idx == 46 { a46 = 0; b46.modify { pos: abs 9999, 9999; }; }
+    if idx == 47 { a47 = 0; b47.modify { pos: abs 9999, 9999; }; }
+    if idx == 48 { a48 = 0; b48.modify { pos: abs 9999, 9999; }; }
+    if idx == 49 { a49 = 0; b49.modify { pos: abs 9999, 9999; }; }
+}
+
+Create Function reset_bricks () {
+    a0 = 1; b0.modify { pos: abs 24, 60; }
+    a1 = 1; b1.modify { pos: abs 83, 60; }
+    a2 = 1; b2.modify { pos: abs 142, 60; }
+    a3 = 1; b3.modify { pos: abs 201, 60; }
+    a4 = 1; b4.modify { pos: abs 260, 60; }
+    a5 = 1; b5.modify { pos: abs 319, 60; }
+    a6 = 1; b6.modify { pos: abs 378, 60; }
+    a7 = 1; b7.modify { pos: abs 437, 60; }
+    a8 = 1; b8.modify { pos: abs 496, 60; }
+    a9 = 1; b9.modify { pos: abs 555, 60; }
+
+    a10 = 1; b10.modify { pos: abs 24, 86; }
+    a11 = 1; b11.modify { pos: abs 83, 86; }
+    a12 = 1; b12.modify { pos: abs 142, 86; }
+    a13 = 1; b13.modify { pos: abs 201, 86; }
+    a14 = 1; b14.modify { pos: abs 260, 86; }
+    a15 = 1; b15.modify { pos: abs 319, 86; }
+    a16 = 1; b16.modify { pos: abs 378, 86; }
+    a17 = 1; b17.modify { pos: abs 437, 86; }
+    a18 = 1; b18.modify { pos: abs 496, 86; }
+    a19 = 1; b19.modify { pos: abs 555, 86; }
+
+    a20 = 1; b20.modify { pos: abs 24, 112; }
+    a21 = 1; b21.modify { pos: abs 83, 112; }
+    a22 = 1; b22.modify { pos: abs 142, 112; }
+    a23 = 1; b23.modify { pos: abs 201, 112; }
+    a24 = 1; b24.modify { pos: abs 260, 112; }
+    a25 = 1; b25.modify { pos: abs 319, 112; }
+    a26 = 1; b26.modify { pos: abs 378, 112; }
+    a27 = 1; b27.modify { pos: abs 437, 112; }
+    a28 = 1; b28.modify { pos: abs 496, 112; }
+    a29 = 1; b29.modify { pos: abs 555, 112; }
+
+    a30 = 1; b30.modify { pos: abs 24, 138; }
+    a31 = 1; b31.modify { pos: abs 83, 138; }
+    a32 = 1; b32.modify { pos: abs 142, 138; }
+    a33 = 1; b33.modify { pos: abs 201, 138; }
+    a34 = 1; b34.modify { pos: abs 260, 138; }
+    a35 = 1; b35.modify { pos: abs 319, 138; }
+    a36 = 1; b36.modify { pos: abs 378, 138; }
+    a37 = 1; b37.modify { pos: abs 437, 138; }
+    a38 = 1; b38.modify { pos: abs 496, 138; }
+    a39 = 1; b39.modify { pos: abs 555, 138; }
+
+    a40 = 1; b40.modify { pos: abs 24, 164; }
+    a41 = 1; b41.modify { pos: abs 83, 164; }
+    a42 = 1; b42.modify { pos: abs 142, 164; }
+    a43 = 1; b43.modify { pos: abs 201, 164; }
+    a44 = 1; b44.modify { pos: abs 260, 164; }
+    a45 = 1; b45.modify { pos: abs 319, 164; }
+    a46 = 1; b46.modify { pos: abs 378, 164; }
+    a47 = 1; b47.modify { pos: abs 437, 164; }
+    a48 = 1; b48.modify { pos: abs 496, 164; }
+    a49 = 1; b49.modify { pos: abs 555, 164; }
+    bricks_left = 50
+}
+
+Create Function sync_hud () {
+    score_hud = r"Score: {score}  L{level}"
+    lives_hud = r"Lives: {lives}"
+}
+
+Create Function reset_ball_for_level () {
+    // 100% at Lv 1, 115% at Lv 2, 130% at Lv 3, ...
+    let pct = 100 + (level - 1) * 15
+    let spd = (base_speed * pct) / 100
+    if spd < 4 { spd = 4 }
+    paddle_x = 268
+    ball_x = 313
+    ball_y = 320
+    ball_vx = spd
+    ball_vy = -spd
+    paddle.modify { pos: paddle_x, 432; }
+    ball.modify { pos: ball_x, ball_y; }
+}
+
+banner_text = ""
+Call sync_hud ()
+Call reset_ball_for_level ()
+
+loop {
+    if win.open == false {
+        Exit 0
+    }
+
+    // Flash "Level N" banner for ~1.5s (90 frames at 16ms)
+    if flash_frames > 0 {
+        flash_frames -= 1
+        let bucket = flash_frames / 10
+        let parity = bucket - (bucket / 2) * 2
+        if parity == 0 {
+            if flash_visible == false {
+                flash_visible = True
+                banner.modify { pos: abs 220, 250; }
+            }
+        } else {
+            if flash_visible == true {
+                flash_visible = False
+                banner.modify { pos: abs 9999, 9999; }
+            }
+        }
+        if flash_frames == 0 {
+            flash_visible = False
+            banner.modify { pos: abs 9999, 9999; }
+        }
+    }
+
+    if game_over == false {
+        // Paddle input (Arrow keys or A/D)
+        let move_left = input.keyboard.key_held("arrowleft") || input.keyboard.key_held("a")
+        let move_right = input.keyboard.key_held("arrowright") || input.keyboard.key_held("d")
+
+        if move_left {
+            paddle_x -= paddle_speed
+            if paddle_x < 0 {
+                paddle_x = 0
+            }
+        }
+        if move_right {
+            paddle_x += paddle_speed
+            let max_px = win_w - paddle_w
+            if paddle_x > max_px {
+                paddle_x = max_px
+            }
+        }
+        paddle.modify { pos: paddle_x, 432; }
+
+        // Ball motion
+        ball_x += ball_vx
+        ball_y += ball_vy
+
+        // Left / right walls
+        if ball_x <= 0 {
+            ball_x = 0
+            ball_vx = -ball_vx
+        }
+        if ball_x >= win_w - ball_size {
+            ball_x = win_w - ball_size
+            ball_vx = -ball_vx
+        }
+
+        // Top wall (below HUD)
+        if ball_y <= 44 {
+            ball_y = 44
+            ball_vy = -ball_vy
+        }
+
+        // Paddle collision (with slight English based on hit offset)
+        let ball_bottom = ball_y + ball_size
+        let ball_center = ball_x + ball_r
+        if ball_vy > 0 && ball_bottom >= paddle_y && ball_y <= paddle_y + paddle_h {
+            if ball_center >= paddle_x && ball_center <= paddle_x + paddle_w {
+                ball_y = paddle_y - ball_size
+                ball_vy = -ball_vy
+                let rel = (ball_center - (paddle_x + paddle_w / 2)) / 24
+                if rel < -2 { rel = -2 }
+                if rel > 2 { rel = 2 }
+                let pct = 100 + (level - 1) * 15
+                let base_vx = (3 * pct) / 100
+                if base_vx < 3 { base_vx = 3 }
+                if rel == 0 {
+                    if ball_vx < 0 { ball_vx = -base_vx } else { ball_vx = base_vx }
+                } else {
+                    ball_vx = (rel * 2 * pct) / 100
+                }
+            }
+        }
+
+        // Brick collisions
+        let !mut i = 0
+        let !mut hit_brick = False
+        while i < 50 {
+            Call read_alive (i)
+            if check_alive == 1 && hit_brick == false {
+                let x = bx.[i]
+                let y = by.[i]
+                let overlap_x = ball_x + ball_size > x && ball_x < x + brick_w
+                let overlap_y = ball_y + ball_size > y && ball_y < y + brick_h
+                if overlap_x && overlap_y {
+                    Call break_brick (i)
+                    bricks_left -= 1
+                    score += 10
+                    hit_brick = True
+                    ball_vy = -ball_vy
+                    Call sync_hud ()
+                }
+            }
+            i += 1
+        }
+
+        // Level clear -> advance to Level N+1 with flashing banner & faster ball
+        if bricks_left <= 0 {
+            level += 1
+            banner_text = r"Level {level}"
+            flash_frames = 90
+            flash_visible = True
+            banner.modify { pos: abs 220, 250; }
+            Call reset_bricks ()
+            Call sync_hud ()
+            Call reset_ball_for_level ()
+        }
+
+        // Bottom out-of-bounds
+        if ball_y > win_h {
+            lives -= 1
+            Call sync_hud ()
+            if lives <= 0 {
+                game_over = True
+                banner_text = "GAME OVER"
+                banner.modify { pos: abs 220, 250; }
+            } else {
+                Call reset_ball_for_level ()
+            }
+        }
+
+        ball.modify { pos: ball_x, ball_y; }
+    }
+
+    Wait Ms 16
+}
